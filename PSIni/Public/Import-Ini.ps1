@@ -106,42 +106,6 @@
         Write-DebugMessage ("commentRegex is $commentRegex")
         Write-DebugMessage ("sectionRegex is $sectionRegex")
         Write-DebugMessage ("keyRegex is $keyRegex")
-
-        function Add-IniValue {
-            <#
-            .Synopsis
-                Stores a key in a section
-
-            .Description
-                Stores a key in a section.
-                A key that appears more than once becomes an ArrayList with one entry per occurrence, in file order.
-                This also applies to empty values and to keys without an `=` sign, which add a $null entry.
-            #>
-            param(
-                [Parameter( Mandatory )]
-                [System.Collections.IDictionary]
-                $Section,
-
-                [Parameter( Mandatory )]
-                [String]
-                $Name,
-
-                # Untyped on purpose: [String] would turn $null into an empty string.
-                [Parameter()]
-                $Value
-            )
-
-            if (-not $Section.Contains($Name)) {
-                $Section[$Name] = $Value
-                return
-            }
-            if ($Section[$Name] -isnot [System.Collections.ArrayList]) {
-                $oldValue = $Section[$Name]
-                $Section[$Name] = [System.Collections.ArrayList]::new()
-                $null = $Section[$Name].Add($oldValue)
-            }
-            $null = $Section[$Name].Add($Value)
-        }
     }
 
     process {
@@ -165,62 +129,71 @@
                 $fileContent = $source.split("`n")
             }
 
-            $ini = New-Object System.Collections.Specialized.OrderedDictionary([System.StringComparer]::OrdinalIgnoreCase)
-            $section, $name = $null
+            $comparer = [System.StringComparer]::OrdinalIgnoreCase
+            $ini = [System.Collections.Specialized.OrderedDictionary]::new($comparer)
+            $sectionValues = $null
             $commentCount = 0
 
-            foreach ($line in $fileContent) {
+            :parseLines foreach ($line in $fileContent) {
                 switch -Regex ($line) {
                     $sectionRegex {
                         $section = $matches[1]
                         Write-Debug "$($MyInvocation.MyCommand.Name):: Adding section : $section"
-                        $ini[$section] = New-Object System.Collections.Specialized.OrderedDictionary([System.StringComparer]::OrdinalIgnoreCase)
+                        $sectionValues = [System.Collections.Specialized.OrderedDictionary]::new($comparer)
+                        $ini[$section] = $sectionValues
                         $commentCount = 0
-                        continue
+                        continue parseLines
                     }
                     $commentRegex {
-                        if (-not $IgnoreComments) {
-                            if (-not $section) {
-                                $section = $script:NoSection
-                                $ini[$section] = New-Object System.Collections.Specialized.OrderedDictionary([System.StringComparer]::OrdinalIgnoreCase)
-                            }
-                            $value = $matches[1].Trim()
-                            $commentCount++
-                            Write-DebugMessage ("Incremented commentCount is now $commentCount.")
-                            $name = "$script:CommentPrefix$commentCount"
-                            Write-Debug "$($MyInvocation.MyCommand.Name):: Adding $name with value: $value"
-                            $ini[$section][$name] = $value
+                        if ($IgnoreComments) {
+                            continue parseLines
                         }
-                        else {
-                            Write-DebugMessage ("Ignoring comment $($matches[1]).")
-                        }
-                        continue
+                        $value = $matches[1].Trim()
+                        $commentCount++
+                        $name = "$script:CommentPrefix$commentCount"
+                        $isComment = $true
+                        break
                     }
                     $keyRegex {
-                        if (-not $section) {
-                            $section = $script:NoSection
-                            $ini[$section] = New-Object System.Collections.Specialized.OrderedDictionary([System.StringComparer]::OrdinalIgnoreCase)
-                        }
-                        $name, $value = $matches[1].Trim(), $matches[2].Trim()
-                        if (-not [string]::IsNullOrWhiteSpace($name)) {
-                            Write-Verbose "$($MyInvocation.MyCommand.Name):: Adding key $name with value: $value"
-                            Add-IniValue -Section $ini[$section] -Name $name -Value $value
-                        }
-                        continue
+                        $name = $matches[1].Trim()
+                        $value = $matches[2].Trim()
+                        $isComment = $false
+                        break
                     }
                     default {
                         # As seen in https://github.com/lipkau/PSIni/issues/65, some software write keys without the `=` sign.
-                        if (-not $section) {
-                            $section = $script:NoSection
-                            $ini[$section] = New-Object System.Collections.Specialized.OrderedDictionary([System.StringComparer]::OrdinalIgnoreCase)
-                        }
-                        $name = $_.Trim()
-                        if (-not [string]::IsNullOrWhiteSpace($name)) {
-                            Write-Verbose "$($MyInvocation.MyCommand.Name):: Adding key $name without a value"
-                            Add-IniValue -Section $ini[$section] -Name $name -Value $null
-                        }
-                        continue
+                        $name = $line.Trim()
+                        $value = $null
+                        $isComment = $false
                     }
+                }
+
+                if ($null -eq $sectionValues) {
+                    $sectionValues = [System.Collections.Specialized.OrderedDictionary]::new($comparer)
+                    $ini[$script:NoSection] = $sectionValues
+                }
+                if ($isComment) {
+                    $sectionValues[$name] = $value
+                    continue
+                }
+                if ([string]::IsNullOrWhiteSpace($name)) {
+                    continue
+                }
+
+                # A key that appears more than once becomes an ArrayList with one entry per occurrence, in file order.
+                # This also applies to empty values and to keys without an `=` sign, which add a $null entry.
+                # Inline rather than a helper function: a function call per key made big files slow (#54).
+                if ($sectionValues.Contains($name)) {
+                    $values = $sectionValues[$name]
+                    if ($values -isnot [System.Collections.ArrayList]) {
+                        $values = [System.Collections.ArrayList]::new()
+                        $null = $values.Add($sectionValues[$name])
+                        $sectionValues[$name] = $values
+                    }
+                    $null = $values.Add($value)
+                }
+                else {
+                    $sectionValues[$name] = $value
                 }
             }
 

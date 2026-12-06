@@ -22,7 +22,7 @@
     )
 
     begin {
-        $outputLines = @()
+        $commentRegex = "^$([regex]::Escape($script:CommentPrefix))\d*$"
     }
 
     process {
@@ -31,34 +31,26 @@
             return
         }
 
+        # No Write-Verbose per key: each call costs about as much as writing the key itself,
+        # even when verbose output is off, so big files took several times longer (#54).
         foreach ($key in $InputObject.GetEnumerator().Name) {
             # Only the names Import-Ini gives comments (__Comment1, __Comment2, ...) are comments.
             # A key such as "__Commentary" is a normal key.
-            if ($key -match "^$([regex]::Escape($script:CommentPrefix))\d*$") {
-                if ($IgnoreComments) {
-                    Write-Verbose "$($MyInvocation.MyCommand.Name):: Skipping comment: $key"
-                }
-                else {
-                    Write-Verbose "$($MyInvocation.MyCommand.Name):: Writing comment: $key"
-                    $outputLines += "$CommentChar$($InputObject[$key])"
+            if ($key -match $commentRegex) {
+                if (-not $IgnoreComments) {
+                    "$CommentChar$($InputObject[$key])"
                 }
             }
             # Only $null (or an empty collection) means "key without a value".
             # Falsy values such as 0, $false and '' are written as values.
             elseif ($null -eq $InputObject[$key] -or ($InputObject[$key] -is [System.Collections.ICollection] -and $InputObject[$key].Count -eq 0)) {
-                Write-Verbose "$($MyInvocation.MyCommand.Name):: Writing key: $key without value"
-                $outputLines += if ($SkipTrailingEqualSign) { "$key" } else { "${key}${Delimiter}" }
+                if ($SkipTrailingEqualSign) { "$key" } else { "${key}${Delimiter}" }
             }
             else {
                 foreach ($entry in $InputObject[$key]) {
-                    Write-Verbose "$($MyInvocation.MyCommand.Name):: Writing key: $key"
-                    $outputLines += "${key}${Delimiter}${entry}"
+                    "${key}${Delimiter}${entry}"
                 }
             }
         }
-    }
-
-    end {
-        return $outputLines
     }
 }

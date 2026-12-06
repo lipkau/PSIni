@@ -181,9 +181,11 @@
 
     process {
         Write-Verbose "$($MyInvocation.MyCommand.Name):: Creating file content in memory"
-        $fileContent = @()
-        $keysWithoutSection = @()
-        $sections = @()
+        # Lists, not arrays: `$array += ...` copies the whole array on every line, which made
+        # exporting big files take minutes (#54).
+        $fileContent = [System.Collections.Generic.List[String]]::new()
+        $keysWithoutSection = [System.Collections.Generic.List[String]]::new()
+        $sections = [System.Collections.Generic.List[Object]]::new()
 
         $outKeyParam = @{
             Delimiter             = $delimiter
@@ -199,32 +201,32 @@
         foreach ($entry in $InputObject.GetEnumerator()) {
             if ($entry.Value -isnot [System.Collections.IDictionary]) {
                 Write-Verbose "$($MyInvocation.MyCommand.Name):: Writing key without section: $($entry.Key)"
-                $keysWithoutSection += Out-Key @outKeyParam -InputObject @{ $entry.Key = $entry.Value }
+                $keysWithoutSection.AddRange([String[]]@(Out-Key @outKeyParam -InputObject @{ $entry.Key = $entry.Value }))
             }
             elseif ($entry.Key -eq $script:NoSection) {
                 Write-Verbose "$($MyInvocation.MyCommand.Name):: Writing keys without section"
-                $keysWithoutSection += Out-Key @outKeyParam -InputObject $entry.Value
+                $keysWithoutSection.AddRange([String[]]@(Out-Key @outKeyParam -InputObject $entry.Value))
             }
             else {
-                $sections += $entry
+                $sections.Add($entry)
             }
         }
 
         if ($keysWithoutSection.Count) {
-            $fileContent += $keysWithoutSection
+            $fileContent.AddRange($keysWithoutSection)
 
             # Separate Sections with whiteSpace
-            if ($Format -eq "pretty") { $fileContent += "" }
+            if ($Format -eq "pretty") { $fileContent.Add("") }
         }
 
         foreach ($section in $sections) {
             Write-Verbose "$($MyInvocation.MyCommand.Name):: Writing Section: [$($section.Key)]"
 
-            $fileContent += "[$($section.Key)]"
-            $fileContent += Out-Key @outKeyParam -InputObject $section.Value
+            $fileContent.Add("[$($section.Key)]")
+            $fileContent.AddRange([String[]]@(Out-Key @outKeyParam -InputObject $section.Value))
 
             # Separate Sections with whiteSpace
-            if ($Format -eq "pretty") { $fileContent += "" }
+            if ($Format -eq "pretty") { $fileContent.Add("") }
         }
 
         $path = if ($LiteralPath) { $LiteralPath } else { $FilePath }
