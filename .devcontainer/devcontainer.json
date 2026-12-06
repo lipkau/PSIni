@@ -1,20 +1,11 @@
 // For format details, see https://aka.ms/vscode-remote/devcontainer.json
 {
     "name": "PSIni",
-    "image": "mcr.microsoft.com/devcontainers/dotnet:1-8.0-jammy",
+    // The base image already installs the common-utils (zsh, vscode user) and git features.
+    "image": "mcr.microsoft.com/devcontainers/base:3-resolute",
     "remoteUser": "vscode",
     "features": {
-        "ghcr.io/devcontainers/features/common-utils:2": {
-            "installZsh": "true",
-            "username": "vscode",
-            "userUid": "1000",
-            "userGid": "1000",
-            "upgradePackages": "true"
-        },
-        "ghcr.io/devcontainers/features/git:1": {
-            "version": "latest",
-            "ppa": "false"
-        }
+        "ghcr.io/devcontainers/features/powershell:2": {}
     },
     "customizations": {
         "codespaces": {
@@ -28,10 +19,7 @@
                 "davidanson.vscode-markdownlint",
                 "editorconfig.editorconfig",
                 "github.vscode-github-actions",
-                "github.vscode-github-actions",
                 "jasonnutter.vscode-codeowners",
-                "ms-azure-devops.azure-pipelines",
-                "ms-dotnettools.csharp",
                 "ms-vscode.powershell",
                 "pspester.pester-test",
                 "redhat.vscode-xml"
