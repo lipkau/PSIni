@@ -4,7 +4,7 @@
 param()
 
 # PowerShell 5.1 and bellow need the PSGallery to be initialized
-if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue | Out-Null)) {
+if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
     Write-Output "Installing PackageProvider NuGet"
     $null = Install-PackageProvider -Name NuGet -Force -ErrorAction SilentlyContinue
 }
