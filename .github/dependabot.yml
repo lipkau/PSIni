@@ -8,7 +8,15 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "⬆️ "
+    groups:
+      github-actions:
+        patterns:
+          - "*"
   - package-ecosystem: "devcontainers"
-    directory: "/.devcontainer"
+    # Dependabot looks for .devcontainer/devcontainer.json below this directory,
+    # so it has to be the repository root, not /.devcontainer.
+    directory: "/"
     schedule:
-      interval: weekly
+      interval: "weekly"
+    commit-message:
+      prefix: "⬆️ "
