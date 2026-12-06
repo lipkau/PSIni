@@ -15,7 +15,15 @@ Describe "PSScriptAnalyzer Tests" -Tag "Unit" {
             ErrorVariable = 'ErrorVariable'
             ErrorAction   = 'Stop'
         }
-        $script:scriptWarnings = Invoke-ScriptAnalyzer @isaSplat | Where-Object { $_.ScriptPath -notlike "*${/}release${/}PSIni${/}PSIni.psd1" }
+        $script:scriptWarnings = Invoke-ScriptAnalyzer @isaSplat | Where-Object {
+            $isManifest = $_.ScriptPath -like "*${/}PSIni${/}PSIni.psd1"
+            $isBuilt = $_.ScriptPath -like "*${/}release${/}PSIni${/}PSIni.psd1"
+            # The source manifest exports '*' on purpose; the build replaces it with the real lists.
+            $sourceWildcardExport = $isManifest -and -not $isBuilt -and $_.RuleName -eq 'PSUseToExportFieldsInManifest'
+            # Update-Metadata writes the built lists as 'a','b', without a space after the comma.
+            $generatedFormatting = $isBuilt -and $_.RuleName -eq 'PSUseConsistentWhitespace'
+            -not ($sourceWildcardExport -or $generatedFormatting)
+        }
         $script:moduleFiles = Get-ChildItem $moduleToTestRoot -Recurse
     }
 

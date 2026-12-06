@@ -1,15 +1,9 @@
 ﻿# Formatting rules from https://github.com/PowerShell/PSScriptAnalyzer/blob/master/Engine/Settings/CodeFormattingStroustrup.psd1
 # Inspired by https://eslint.org/docs/rules/brace-style#stroustrup
 @{
-    # Every default rule runs, so a rule added in a later PSScriptAnalyzer version runs too.
+    # No IncludeRules: every default rule runs, so a rule added in a later PSScriptAnalyzer version runs too.
     # IncludeRules would run only the rules it lists and skip the rest without a word.
-    ExcludeRules = @(
-        # The source manifest exports '*'. The build writes the real function and alias lists
-        # into the released manifest, so listing them here too would only drift.
-        'PSUseToExportFieldsInManifest'
-    )
-
-    Rules        = @{
+    Rules = @{
         PSPlaceOpenBrace           = @{
             Enable             = $true
             OnSameLine         = $true
