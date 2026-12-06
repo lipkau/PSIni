@@ -200,7 +200,7 @@
         # otherwise they would be read back as part of that section.
         foreach ($entry in $InputObject.GetEnumerator()) {
             if ($entry.Value -isnot [System.Collections.IDictionary]) {
-                Write-Verbose "$($MyInvocation.MyCommand.Name):: Writing key without section: $($entry.Key)"
+                $PSCmdlet.WriteVerbose("$($MyInvocation.MyCommand.Name):: Writing key without section: $($entry.Key)")
                 $keysWithoutSection.AddRange([String[]]@(Out-Key @outKeyParam -InputObject @{ $entry.Key = $entry.Value }))
             }
             elseif ($entry.Key -eq $script:NoSection) {
@@ -220,7 +220,7 @@
         }
 
         foreach ($section in $sections) {
-            Write-Verbose "$($MyInvocation.MyCommand.Name):: Writing Section: [$($section.Key)]"
+            $PSCmdlet.WriteVerbose("$($MyInvocation.MyCommand.Name):: Writing Section: [$($section.Key)]")
 
             $fileContent.Add("[$($section.Key)]")
             $fileContent.AddRange([String[]]@(Out-Key @outKeyParam -InputObject $section.Value))

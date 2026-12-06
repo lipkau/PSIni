@@ -31,23 +31,29 @@
             return
         }
 
-        # No Write-Verbose per key: each call costs about as much as writing the key itself,
-        # even when verbose output is off, so big files took several times longer (#54).
+        # $PSCmdlet.WriteVerbose() instead of Write-Verbose: calling a cmdlet for every key
+        # made big files several times slower, even with verbose output turned off (#54).
         foreach ($key in $InputObject.GetEnumerator().Name) {
             # Only the names Import-Ini gives comments (__Comment1, __Comment2, ...) are comments.
             # A key such as "__Commentary" is a normal key.
             if ($key -match $commentRegex) {
-                if (-not $IgnoreComments) {
+                if ($IgnoreComments) {
+                    $PSCmdlet.WriteVerbose("$($MyInvocation.MyCommand.Name):: Skipping comment: $key")
+                }
+                else {
+                    $PSCmdlet.WriteVerbose("$($MyInvocation.MyCommand.Name):: Writing comment: $key")
                     "$CommentChar$($InputObject[$key])"
                 }
             }
             # Only $null (or an empty collection) means "key without a value".
             # Falsy values such as 0, $false and '' are written as values.
             elseif ($null -eq $InputObject[$key] -or ($InputObject[$key] -is [System.Collections.ICollection] -and $InputObject[$key].Count -eq 0)) {
+                $PSCmdlet.WriteVerbose("$($MyInvocation.MyCommand.Name):: Writing key: $key without value")
                 if ($SkipTrailingEqualSign) { "$key" } else { "${key}${Delimiter}" }
             }
             else {
                 foreach ($entry in $InputObject[$key]) {
+                    $PSCmdlet.WriteVerbose("$($MyInvocation.MyCommand.Name):: Writing key: $key")
                     "${key}${Delimiter}${entry}"
                 }
             }

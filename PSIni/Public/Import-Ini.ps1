@@ -134,11 +134,13 @@
             $sectionValues = $null
             $commentCount = 0
 
+            # In this loop, $PSCmdlet.WriteVerbose() and .WriteDebug() instead of Write-Verbose and Write-Debug:
+            # calling a cmdlet for every line made big files several times slower, even with the output turned off (#54).
             :parseLines foreach ($line in $fileContent) {
                 switch -Regex ($line) {
                     $sectionRegex {
                         $section = $matches[1]
-                        Write-Debug "$($MyInvocation.MyCommand.Name):: Adding section : $section"
+                        $PSCmdlet.WriteDebug("$($MyInvocation.MyCommand.Name):: Adding section : $section")
                         $sectionValues = [System.Collections.Specialized.OrderedDictionary]::new($comparer)
                         $ini[$section] = $sectionValues
                         $commentCount = 0
@@ -173,11 +175,19 @@
                     $ini[$script:NoSection] = $sectionValues
                 }
                 if ($isComment) {
+                    $PSCmdlet.WriteVerbose("$($MyInvocation.MyCommand.Name):: Adding $name with value: $value")
                     $sectionValues[$name] = $value
                     continue
                 }
                 if ([string]::IsNullOrWhiteSpace($name)) {
                     continue
+                }
+
+                if ($null -eq $value) {
+                    $PSCmdlet.WriteVerbose("$($MyInvocation.MyCommand.Name):: Adding key $name without a value")
+                }
+                else {
+                    $PSCmdlet.WriteVerbose("$($MyInvocation.MyCommand.Name):: Adding key $name with value: $value")
                 }
 
                 # A key that appears more than once becomes an ArrayList with one entry per occurrence, in file order.
