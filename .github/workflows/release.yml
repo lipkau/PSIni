@@ -16,10 +16,10 @@ jobs:
     env:
       TAG: ${{ github.ref_name }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download artifact from commit that got tagged
-        uses: dawidd6/action-download-artifact@v28
+        uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309 # v28
         with:
           workflow: build_and_test.yml
           workflow_conclusion: success
@@ -46,7 +46,7 @@ jobs:
 
       - name: Cherry pick CHANGELOG.md
         id: changelog
-        uses: lipkau/gh-tools/actions/changelog-to-release@v1
+        uses: lipkau/gh-tools/actions/changelog-to-release@7877a670972293d0dda1a19ef708536c42849ae3 # changelog-to-release/v1.1.1
         with:
           version-name: ${{ github.ref_name }}
           configuration: ./.github/changelog.configuration.json
