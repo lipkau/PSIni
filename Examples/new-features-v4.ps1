@@ -1,4 +1,4 @@
-#requires -Modules PSIni
+﻿#requires -Modules PSIni
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute( 'PSAvoidUsingWriteHost', '' )]
 param()
 <#

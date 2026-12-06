@@ -275,7 +275,9 @@
 Set-Alias epini Export-Ini
 
 Register-ArgumentCompleter -CommandName Export-Ini -ParameterName Encoding -ScriptBlock {
-    param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
+    # PowerShell passes five positional arguments; only the third, the word being completed, is needed.
+    # A param() block naming all five fails PSReviewUnusedParameter, which can't be suppressed in a script block.
+    $wordToComplete = $args[2]
 
     Get-AllowedEncoding |
         Where-Object { $_ -like "$wordToComplete*" } |

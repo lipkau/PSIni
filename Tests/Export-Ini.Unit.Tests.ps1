@@ -91,6 +91,7 @@ Describe "Export-Ini" -Tag "Unit" {
 
             It "uses the built-in Out-File even when another 'Out-File' command exists" {
                 function global:Out-File {
+                    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Encoding', Justification = 'Only its ValidateSet matters: it gives this fake Out-File a different list of encodings.')]
                     param(
                         [ValidateSet("NotAnEncoding")]
                         $Encoding

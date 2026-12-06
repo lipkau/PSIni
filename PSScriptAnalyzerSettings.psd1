@@ -1,72 +1,9 @@
-﻿# From https://github.com/PowerShell/PSScriptAnalyzer/blob/master/Engine/Settings/CodeFormattingStroustrup.psd1
+﻿# Formatting rules from https://github.com/PowerShell/PSScriptAnalyzer/blob/master/Engine/Settings/CodeFormattingStroustrup.psd1
 # Inspired by https://eslint.org/docs/rules/brace-style#stroustrup
 @{
-    IncludeRules = @(
-        # CmdletDesign
-        'PSUseApprovedVerbs',
-        'PSReservedCmdletChar',
-        'PSReservedParams',
-        'PSShouldProcess',
-        'PSUseShouldProcessForStateChangingFunctions',
-        'PSUseSingularNouns',
-        'PSMissingModuleManifestField',
-        'PSAvoidDefaultValueSwitchParameter',
-
-        # CodeFormattingStroustrup
-        'PSPlaceOpenBrace',
-        'PSPlaceCloseBrace',
-        'PSUseConsistentWhitespace',
-        'PSUseConsistentIndentation',
-        'PSAlignAssignmentStatement',
-        'PSUseCorrectCasing',
-
-        # PSGallery
-        'PSUseApprovedVerbs',
-        'PSReservedCmdletChar',
-        'PSReservedParams',
-        'PSShouldProcess',
-        'PSUseShouldProcessForStateChangingFunctions',
-        'PSUseSingularNouns',
-        'PSMissingModuleManifestField',
-        'PSAvoidDefaultValueSwitchParameter',
-        'PSAvoidUsingCmdletAliases',
-        'PSAvoidUsingWMICmdlet',
-        'PSAvoidUsingEmptyCatchBlock',
-        'PSUseCmdletCorrectly',
-        'PSUseShouldProcessForStateChangingFunctions',
-        'PSAvoidUsingPositionalParameters',
-        'PSAvoidGlobalVars',
-        'PSUseDeclaredVarsMoreThanAssignments',
-        'PSAvoidUsingInvokeExpression',
-        'PSAvoidUsingPlainTextForPassword',
-        'PSAvoidUsingComputerNameHardcoded',
-        'PSUsePSCredentialType',
-        'PSDSC*',
-
-        # ScriptFunctions
-        'PSAvoidUsingCmdletAliases',
-        'PSAvoidUsingWMICmdlet',
-        'PSAvoidUsingEmptyCatchBlock',
-        'PSUseCmdletCorrectly',
-        'PSUseShouldProcessForStateChangingFunctions',
-        'PSAvoidUsingPositionalParameters',
-        'PSAvoidGlobalVars',
-        'PSUseDeclaredVarsMoreThanAssignments',
-        'PSAvoidUsingInvokeExpression',
-
-        # ScriptSecurity
-        'PSAvoidUsingPlainTextForPassword',
-        'PSAvoidUsingComputerNameHardcoded',
-        'PSAvoidUsingConvertToSecureStringWithPlainText',
-        'PSUsePSCredentialType',
-        'PSAvoidUsingUserNameAndPasswordParams',
-
-        # ScriptingStyle
-        'PSProvideCommentHelp',
-        'PSAvoidUsingWriteHost'
-    )
-
-    Rules        = @{
+    # No IncludeRules: every default rule runs, so a rule added in a later PSScriptAnalyzer version runs too.
+    # IncludeRules would run only the rules it lists and skip the rest without a word.
+    Rules = @{
         PSPlaceOpenBrace           = @{
             Enable             = $true
             OnSameLine         = $true
