@@ -380,6 +380,8 @@ Describe "Export-Ini" -Tag "Unit" {
             It "writes the value '<value>' as '<expected>' when '-SkipTrailingEqualSign' is defined" -TestCases @(
                 @{ value = 0; expected = "Key=0" }
                 @{ value = $false; expected = "Key=False" }
+                @{ value = [System.DayOfWeek]::Sunday; expected = "Key=Sunday" }
+                @{ value = [char]0; expected = "Key" }
                 @{ value = ""; expected = "Key" }
                 @{ value = $null; expected = "Key" }
             ) {

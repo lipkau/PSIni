@@ -150,8 +150,9 @@
         $IgnoreComments,
 
         # Does not add trailing = sign to keys without value.
-        # A key has no value when its value is $null, an empty string, an empty collection,
-        # or a collection whose only entry is $null or an empty string.
+        # A key has no value when PowerShell treats its value as false, such as $null, an empty string, an empty array,
+        # or an array whose only entry is one of those. Numbers, $false and other value types are written as values,
+        # even when they are 0 or false.
         # Import-Ini reads such a key back as $null, also when it was an empty string.
         # In a collection with more than one entry, only the $null entries are written without the = sign.
         # This behavior is needed for specific OS files, such as:
