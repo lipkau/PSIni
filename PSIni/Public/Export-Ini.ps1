@@ -87,6 +87,8 @@
         $InputObject,
 
         # Specifies the path to the output file.
+        # Like Out-File, a path with wildcard characters writes to the existing file it matches, and fails if it matches more than one.
+        # When it matches no file, the path is used as it's typed.
         [Parameter( Mandatory, Position = 0, ParameterSetName = "Path") ]
         [ValidateScript( { Invoke-ConditionalParameterValidationPath -InputObject $_ } )]
         [Alias( "Path" )]
@@ -122,9 +124,10 @@
         #  - a code page number, such as 936 or 1252.
         #  - a .NET encoding name, such as gbk or windows-1252.
         #  - a System.Text.Encoding object, such as ([System.Text.Encoding]::Unicode).
+        # "default" and [System.Text.Encoding]::Default mean the ANSI code page in Windows PowerShell 5.1, but UTF-8 in PowerShell 7.
+        # Use ansi for the ANSI code page in both.
         [Parameter()]
         [ValidateNotNullOrEmpty()]
-        [ValidateScript( { Invoke-ConditionalParameterValidationEncoding -InputObject $_ } )]
         [Object]
         $Encoding = "UTF8",
 
@@ -189,7 +192,12 @@
         # Files written by this call, so the next object in the pipeline is appended to them
         $writtenPaths = New-Object -TypeName "System.Collections.Generic.HashSet[String]"
 
-        $fileEncoding = ConvertTo-Encoding -InputObject $Encoding
+        try {
+            $fileEncoding = ConvertTo-Encoding -InputObject $Encoding
+        }
+        catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
         if ($PSVersionTable.PSVersion.Major -ge 6 -and $fileEncoding.CodePage -eq 65000) {
             # The warning Out-File gives in PowerShell 7, so -WarningAction Stop still prevents writing a UTF-7 file
             Write-Warning "Encoding 'UTF-7' is obsolete, please use UTF-8."
@@ -257,7 +265,25 @@
         $path = if ($LiteralPath) { $LiteralPath } else { $FilePath }
         $provider = $null
         $drive = $null
-        $resolvedPath = $PSCmdlet.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path, [ref]$provider, [ref]$drive)
+        $matchingPaths = @()
+        if ($FilePath -and [System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters($FilePath)) {
+            # Like Out-File -FilePath: write to the one existing file the wildcards match.
+            # Unlike Out-File, a path that matches no file, such as "[config].ini", is used as it's typed instead of failing.
+            try {
+                $matchingPaths = @($PSCmdlet.SessionState.Path.GetResolvedProviderPathFromPSPath($FilePath, [ref]$provider))
+            }
+            catch [System.Management.Automation.ItemNotFoundException] {
+                # The folder doesn't exist; writing to the path as typed reports that
+                $matchingPaths = @()
+            }
+        }
+        if ($matchingPaths.Count -eq 1) {
+            $resolvedPath = $matchingPaths[0]
+        }
+        else {
+            $resolvedPath = $PSCmdlet.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path, [ref]$provider, [ref]$drive)
+        }
+
         if ($provider.Name -ne 'FileSystem') {
             # Like Out-File. Otherwise a path such as Env:PATH would be written to a file named PATH in the current directory.
             $errorItem = [System.Management.Automation.ErrorRecord]::new(
@@ -265,6 +291,15 @@
                 'ReadWriteFileNotFileSystemProvider',
                 [System.Management.Automation.ErrorCategory]::InvalidArgument,
                 $path
+            )
+            $PSCmdlet.ThrowTerminatingError($errorItem)
+        }
+        if ($matchingPaths.Count -gt 1) {
+            $errorItem = [System.Management.Automation.ErrorRecord]::new(
+                ([System.ArgumentException]"The path '$FilePath' matches more than one file: $($matchingPaths -join ', ')."),
+                'ReadWriteMultipleFilesNotSupported',
+                [System.Management.Automation.ErrorCategory]::InvalidArgument,
+                $FilePath
             )
             $PSCmdlet.ThrowTerminatingError($errorItem)
         }
@@ -292,7 +327,7 @@
                     }
                 }
                 catch {
-                    # Only the warning depends on this. If the file can't be written either, Write-IniFile reports why.
+                    # Only the warning depends on this. If the file can't be written either, writing it reports why.
                     Write-DebugMessage "Could not read '$resolvedPath' to look for sections: $_"
                 }
                 finally {
@@ -306,19 +341,21 @@
 
             Write-Verbose "$($MyInvocation.MyCommand.Name):: Writing to file: $path"
             $writeParameters = @{
-                InputObject   = $fileContent
-                Path          = $resolvedPath
-                Encoding      = $fileEncoding
-                NoClobber     = $NoClobber
-                Append        = $appendToFile
-                Force         = $Force
-                ErrorVariable = "writeError"
+                InputObject = $fileContent
+                Path        = $resolvedPath
+                Encoding    = $fileEncoding
+                NoClobber   = $NoClobber
+                Append      = $appendToFile
+                Force       = $Force
             }
-            Write-IniFile @writeParameters
-
-            if (-not $writeError) {
-                $null = $writtenPaths.Add($resolvedPath)
+            try {
+                Write-IniFile @writeParameters
             }
+            catch {
+                # Reported as an error of Export-Ini, not of the private function
+                $PSCmdlet.ThrowTerminatingError($_)
+            }
+            $null = $writtenPaths.Add($resolvedPath)
         }
     }
 
@@ -329,6 +366,7 @@
 
 Set-Alias epini Export-Ini
 
+# Completes -Encoding of both commands, which accept the same values
 Register-ArgumentCompleter -CommandName Export-Ini, Import-Ini -ParameterName Encoding -ScriptBlock {
     # PowerShell passes five positional arguments; only the third, the word being completed, is needed.
     # A param() block naming all five fails PSReviewUnusedParameter, which can't be suppressed in a script block.

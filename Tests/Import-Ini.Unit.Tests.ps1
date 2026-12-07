@@ -102,7 +102,7 @@ Describe "Import-Ini" -Tag "Unit" {
             }
 
             It "rejects an unknown encoding" {
-                { Import-Ini -Path $iniFile -Encoding "NotAnEncoding" } | Should -Throw "*Encoding*"
+                { Import-Ini -Path $iniFile -Encoding "NotAnEncoding" } | Should -Throw -ErrorId "InvalidEncoding,Import-Ini"
             }
         }
 

@@ -89,7 +89,7 @@ Describe "Export-Ini" -Tag "Unit" {
 
             It "rejects an unknown encoding" {
                 { Export-Ini -InputObject @{} -Path "TestDrive:\encoding.ini" -Encoding "NotAnEncoding" } |
-                    Should -Throw "*Encoding*"
+                    Should -Throw -ErrorId "InvalidEncoding,Export-Ini"
             }
 
             It "writes the file and completes encodings when another 'Out-File' command exists" {
@@ -126,6 +126,10 @@ Describe "Export-Ini" -Tag "Unit" {
                 $expected = @($builtInEncodings)
                 if ($PSVersionTable.PSVersion.Major -eq 5) {
                     $expected += "ansi", "utf8BOM", "utf8NoBOM", "bigendianutf32"
+                }
+                elseif ($expected -notcontains "ansi") {
+                    # Out-File only knows "ansi" since PowerShell 7.4
+                    $expected += "ansi"
                 }
 
                 $completions | Should -HaveCount $expected.Count
@@ -238,7 +242,7 @@ Describe "Export-Ini" -Tag "Unit" {
 
             It "does not overwrite an existing file when '-NoClobber' is defined" {
                 Export-Ini @commonParameter -InputObject $defaultObject
-                { Export-Ini @commonParameter -InputObject $additionalObject -NoClobber } | Should -Throw -ErrorId "NoClobber,*"
+                { Export-Ini @commonParameter -InputObject $additionalObject -NoClobber } | Should -Throw -ErrorId "NoClobber,Export-Ini"
                 Get-Content -Path $testPath -Raw | Should -Be $defaultFileContent
             }
 
@@ -266,6 +270,31 @@ Describe "Export-Ini" -Tag "Unit" {
                 $fileContent = Get-Content -LiteralPath $specialFileName -Raw
 
                 $fileContent | Should -Be $defaultFileContent
+            }
+
+            It "writes to the one existing file that the wildcards of '-FilePath' match" {
+                Export-Ini -InputObject $defaultObject -FilePath "$TestDrive/wildcard-target.ini"
+
+                Export-Ini -InputObject $additionalObject -FilePath "$TestDrive/wildcard-t*.ini"
+
+                Get-Content -LiteralPath "$TestDrive/wildcard-target.ini" -Raw | Should -Be $additionalFileContent
+                Get-ChildItem -LiteralPath $TestDrive -Filter "wildcard-*" | Should -HaveCount 1
+            }
+
+            It "does not write when the wildcards of '-FilePath' match more than one file" {
+                Export-Ini -InputObject $defaultObject -FilePath "$TestDrive/multiple1.ini"
+                Export-Ini -InputObject $defaultObject -FilePath "$TestDrive/multiple2.ini"
+
+                { Export-Ini -InputObject $additionalObject -FilePath "$TestDrive/multiple?.ini" } |
+                    Should -Throw -ErrorId "ReadWriteMultipleFilesNotSupported,Export-Ini"
+                Get-Content -LiteralPath "$TestDrive/multiple1.ini" -Raw | Should -Be $defaultFileContent
+                Get-Content -LiteralPath "$TestDrive/multiple2.ini" -Raw | Should -Be $defaultFileContent
+            }
+
+            It "uses a '-FilePath' whose wildcards match no file as it's typed" {
+                Export-Ini -InputObject $defaultObject -FilePath "$TestDrive/[config].ini" -ErrorAction Stop
+
+                Get-Content -LiteralPath "$TestDrive/[config].ini" -Raw | Should -Be $defaultFileContent
             }
         }
 

@@ -99,10 +99,11 @@
         #  - a code page number, such as 936 or 1252.
         #  - a .NET encoding name, such as gbk or windows-1252.
         #  - a System.Text.Encoding object, such as ([System.Text.Encoding]::Unicode).
+        # "default" and [System.Text.Encoding]::Default mean the ANSI code page in Windows PowerShell 5.1, but UTF-8 in PowerShell 7.
+        # Use ansi for the ANSI code page in both.
         [Parameter( ParameterSetName = "Path" )]
         [Parameter( ParameterSetName = "LiteralPath" )]
         [ValidateNotNullOrEmpty()]
-        [ValidateScript( { Invoke-ConditionalParameterValidationEncoding -InputObject $_ } )]
         [Object]
         $Encoding = [System.Text.Encoding]::UTF8,
 
@@ -127,7 +128,12 @@
     begin {
         Write-Verbose "$($MyInvocation.MyCommand.Name):: Function started"
 
-        $fileEncoding = ConvertTo-Encoding -InputObject $Encoding
+        try {
+            $fileEncoding = ConvertTo-Encoding -InputObject $Encoding
+        }
+        catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
 
         # Written as \uXXXX so that characters such as ']', '^', '\' and '-' are literal inside a character class.
         # [regex]::Escape() doesn't escape ']' or '-'.

@@ -2,6 +2,7 @@
     # Turns the value of an -Encoding parameter into a [System.Text.Encoding].
     # Accepts an encoding object, a code page number, a name from Get-AllowedEncoding,
     # or any name [System.Text.Encoding]::GetEncoding() knows, such as "gbk" or "windows-1252".
+    # Throws an ErrorRecord, so the calling command can report it as its own error with $PSCmdlet.ThrowTerminatingError($_).
     [CmdletBinding()]
     [OutputType( [System.Text.Encoding] )]
     param(
@@ -22,6 +23,11 @@
         }
 
         if ($PSVersionTable.PSVersion.Major -ge 6) {
+            if ($name -eq 'ansi' -and $PSVersionTable.PSVersion -lt [Version]'7.4') {
+                # Out-File only knows "ansi" since PowerShell 7.4, where it means the ANSI code page of the current culture
+                return [System.Text.Encoding]::GetEncoding([System.Globalization.CultureInfo]::CurrentCulture.TextInfo.ANSICodePage)
+            }
+
             # Let the built-in Out-File convert the name, so a name means the same as in the rest of PowerShell 7,
             # e.g. "utf8" has no BOM and "ansi" uses the ANSI code page of the current culture.
             $outFile = Get-Command -Name Out-File -Module Microsoft.PowerShell.Utility -CommandType Cmdlet
@@ -52,8 +58,14 @@
         return [System.Text.Encoding]::GetEncoding($name)
     }
     catch {
-        throw [System.ArgumentException]::new(
-            "'$name' is not a supported encoding. Use one of $((Get-AllowedEncoding) -join ', '), a code page number, an encoding name such as 'windows-1252', or a [System.Text.Encoding] object."
+        $message = "'$name' is not a supported encoding. Use one of $((Get-AllowedEncoding) -join ', '), a code page number, an encoding name such as 'windows-1252', or a [System.Text.Encoding] object."
+        $errorItem = [System.Management.Automation.ErrorRecord]::new(
+            [System.ArgumentException]::new($message, $_.Exception),
+            'InvalidEncoding',
+            [System.Management.Automation.ErrorCategory]::InvalidArgument,
+            $InputObject
         )
+        $errorItem.ErrorDetails = "Cannot process argument of parameter 'Encoding'. $message"
+        throw $errorItem
     }
 }
