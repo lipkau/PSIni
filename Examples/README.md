@@ -26,7 +26,7 @@ Install-Module -Name PSIni -Scope CurrentUser
 - **[uncomment-ini.ps1](uncomment-ini.ps1)**: Converting comments back to regular key-value pairs
 - **[handle-quotes.ps1](handle-quotes.ps1)**: Managing quotation marks in INI values (v4 behavior)
 - **[new-features-v4.ps1](new-features-v4.ps1)**: Demonstrates new features in v4 like InputString, IgnoreEmptySection, etc.
-- **[command-line-parsing.ps1](command-line-parsing.ps1)**: Parsing INI content directly from strings without files
+- **[string-parsing.ps1](string-parsing.ps1)**: Parsing INI content directly from strings without files
 
 ### Comprehensive Examples
 
