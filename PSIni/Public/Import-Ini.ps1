@@ -8,7 +8,8 @@
 
         The result is an OrderedDictionary with one entry per section. Each section is an OrderedDictionary of its keys.
         Section and key names are case-insensitive, and the order of the file is kept.
-        If a section header appears more than once, only the keys after its last occurrence are kept.
+        If a section header appears more than once, the section stays at the position of its first header,
+        but only the keys after its last header are kept.
 
         - Keys before the first section are stored in the section "_".
         - Comments are stored as the keys "__Comment1", "__Comment2", and so on, numbered per section, unless -IgnoreComments is used.

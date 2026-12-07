@@ -21,7 +21,7 @@ There is no v4.0.2. The fixes planned for it were never published on their own a
 * Fixed `Import-Ini` losing duplicate keys when the first value is empty @lipkau #185
 * Fixed the help examples and removed links to commands that no longer exist @lipkau #186
 * Fixed `Export-Ini` failing on a flat hashtable such as `@{ key = 'value' }`. Values that aren't dictionaries are written as keys without a section, before the first section @lipkau #192
-* Fixed `Import-Ini` and `Export-Ini` being slow on large files. With PowerShell 7, a 50,000-line file now takes about 1.6 seconds to import and to export, instead of 11 and 20 seconds @lipkau #199
+* Fixed `Import-Ini` and `Export-Ini` being slow on large files. In the benchmark in #199 (PowerShell 7), importing and exporting a 50,000-line file went from 11 and 20 seconds to about 1.6 seconds each @lipkau #199
 * Fixed `Import-Ini` reading indented comments such as `  ; note` as keys. This worked in v3 and broke in v4.0.0 @lipkau #200
 * Fixed `Import-Ini -CommentChar` failing or matching the wrong lines when it contains `]`, `^`, `\` or `-` @lipkau #200
 * Fixed a broken link in the examples' README @lipkau #202

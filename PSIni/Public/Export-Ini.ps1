@@ -150,7 +150,8 @@
         $IgnoreComments,
 
         # Does not add trailing = sign to keys without value.
-        # A key has no value when its value is $null, an empty string or an empty collection.
+        # A key has no value when its value is $null, an empty string, an empty collection,
+        # or a collection whose only entry is an empty string.
         # Import-Ini reads such a key back as $null, also when it was an empty string.
         # In a collection of values, only $null entries are written without the = sign.
         # This behavior is needed for specific OS files, such as:
