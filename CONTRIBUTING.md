@@ -7,6 +7,7 @@
   - [Overview](#overview)
   - [Thank you!](#thank-you)
   - [Setup your machine from scratch](#setup-your-machine-from-scratch)
+  - [Trying a release without publishing](#trying-a-release-without-publishing)
   - [Development Container](#development-container)
     - [Using Github Codespace](#using-github-codespace)
   - [Useful Material](#useful-material)
@@ -22,7 +23,7 @@ The quality of the module increase with every contribution.
 
 ## Setup your machine from scratch
 
-_I will assume you already have `Powershell` and `PowershellGet` installed._
+_I will assume you already have PowerShell 7.4 or newer, or Windows PowerShell 5.1, installed. The setup script installs the build dependencies with [PSResourceGet](https://learn.microsoft.com/powershell/gallery/powershellget/overview), and installs PSResourceGet itself where it's missing, as on Windows PowerShell 5.1._
 
 1. Make a fork of the project in you github account ([how to fork](https://help.github.com/articles/fork-a-repo/))
 2. Check out your fork
@@ -51,6 +52,21 @@ _I will assume you already have `Powershell` and `PowershellGet` installed._
     `Invoke-Build -Task Test` alone doesn't build first, so it tests the last build in `./release`.
 
 6. Submit your changes with a Pull Request ([how to do prs](https://help.github.com/articles/about-pull-requests/))
+
+## Trying a release without publishing
+
+The release workflow publishes to the PowerShell Gallery with `Invoke-Build -Task Publish`.
+To check that publishing works without releasing anything, publish to a local folder instead:
+
+```pwsh
+$repository = New-Item -Path (Join-Path ([IO.Path]::GetTempPath()) 'PSIni-repository') -ItemType Directory -Force
+Register-PSResourceRepository -Name local -Uri $repository.FullName -Trusted
+Invoke-Build -Task Build
+Invoke-Build -Task Publish -VersionToPublish v99.0.0 -PSGalleryAPIKey unused -PublishRepository local
+Install-PSResource -Name PSIni -Version '[99.0.0]' -Repository local
+```
+
+Afterwards, remove it again with `Uninstall-PSResource -Name PSIni -Version '[99.0.0]'` and `Unregister-PSResourceRepository -Name local`.
 
 ## Development Container
 

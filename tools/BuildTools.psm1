@@ -1,6 +1,4 @@
-﻿#requires -Modules @{ModuleName='PowerShellGet';ModuleVersion='1.6.0'}
-
-function Assert-True {
+﻿function Assert-True {
     [CmdletBinding( DefaultParameterSetName = 'ByBool' )]
     param(
         [Parameter( Position = 0, Mandatory, ParameterSetName = 'ByScriptBlock' )]
@@ -90,13 +88,13 @@ function Install-Dependency {
     )
 
     $RequiredModules = Get-Dependency
-    $Policy = (Get-PSRepository PSGallery).InstallationPolicy
-    try {
-        Set-PSRepository PSGallery -InstallationPolicy Trusted
-        $RequiredModules | Install-Module -Scope $Scope -Repository PSGallery -SkipPublisherCheck -AllowClobber
-    }
-    finally {
-        Set-PSRepository PSGallery -InstallationPolicy $Policy
+    foreach ($module in $RequiredModules) {
+        # The CI cache restores modules that an earlier run installed. Install-PSResource would warn about each of them.
+        if (Get-Module -FullyQualifiedName $module -ListAvailable) {
+            continue
+        }
+        # In brackets, the version is an exact match, also by NuGet's rules.
+        Install-PSResource -Name $module.Name -Version "[$($module.RequiredVersion)]" -Scope $Scope -Repository PSGallery -TrustRepository
     }
     $RequiredModules | Import-Module
 }

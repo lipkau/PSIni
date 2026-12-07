@@ -32,7 +32,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/powershell/Modules
-          key: ${{ runner.os }}-pwsh-PSModules-${{ hashFiles('tools/build.requirements.psd1') }}
+          key: ${{ runner.os }}-pwsh-PSResourceGet-Modules-${{ hashFiles('tools/build.requirements.psd1') }}
       - run: ./tools/setup.ps1
       - run: Invoke-Build -Task ShowDebugInfo
       - run: Invoke-Build -Task Build
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ matrix.modules }}
-          key: ${{ runner.os }}-${{ matrix.shell }}-PSModules-${{ hashFiles('tools/build.requirements.psd1') }}
+          key: ${{ runner.os }}-${{ matrix.shell }}-PSResourceGet-Modules-${{ hashFiles('tools/build.requirements.psd1') }}
       - run: ./tools/setup.ps1
       - run: Invoke-Build -Task ShowDebugInfo
       - run: Invoke-Build -Task Test
