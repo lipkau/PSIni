@@ -355,7 +355,7 @@ Describe "Export-Ini" -Tag "Unit" {
             }
 
             It "writes out keys without trailing equal sign when no value is assigned" {
-                $expectedFileContent = "[NoValues]${lf}Key1${lf}Key2=${lf}"
+                $expectedFileContent = "[NoValues]${lf}Key1${lf}Key2${lf}"
 
                 Export-Ini @commonParameter -InputObject $objectWithEmptyKeys -Format minified -SkipTrailingEqualSign
                 $fileContent = Get-Content -Path $testPath -Raw
@@ -380,7 +380,9 @@ Describe "Export-Ini" -Tag "Unit" {
             It "writes the value '<value>' as '<expected>' when '-SkipTrailingEqualSign' is defined" -TestCases @(
                 @{ value = 0; expected = "Key=0" }
                 @{ value = $false; expected = "Key=False" }
-                @{ value = ""; expected = "Key=" }
+                @{ value = [System.DayOfWeek]::Sunday; expected = "Key=Sunday" }
+                @{ value = [char]0; expected = "Key" }
+                @{ value = ""; expected = "Key" }
                 @{ value = $null; expected = "Key" }
             ) {
                 $iniObject = [ordered]@{ "Section" = [ordered]@{ "Key" = $value } }
@@ -398,6 +400,62 @@ Describe "Export-Ini" -Tag "Unit" {
                 $fileContent = Get-Content -Path $testPath -Raw
 
                 $fileContent | Should -Be "[Section]${lf}Key=Value${lf}Key=${lf}Key=0${lf}"
+            }
+
+            It "writes a collection whose only entry is an empty string without '=' when '-SkipTrailingEqualSign' is defined" {
+                $iniObject = [ordered]@{ "Section" = [ordered]@{ "Key" = @("") } }
+
+                Export-Ini @commonParameter -InputObject $iniObject -Format minified -SkipTrailingEqualSign
+                $fileContent = Get-Content -Path $testPath -Raw
+
+                $fileContent | Should -Be "[Section]${lf}Key${lf}"
+            }
+
+            It "writes a collection whose only entry is an array of an empty string with '=' when '-SkipTrailingEqualSign' is defined" {
+                $iniObject = [ordered]@{ "Section" = [ordered]@{ "Key" = , @("") } }
+
+                Export-Ini @commonParameter -InputObject $iniObject -Format minified -SkipTrailingEqualSign
+                $fileContent = Get-Content -Path $testPath -Raw
+
+                $fileContent | Should -Be "[Section]${lf}Key=${lf}"
+            }
+
+            It "writes a collection whose only entry is an empty array without '=' when '-SkipTrailingEqualSign' is defined" {
+                $iniObject = [ordered]@{ "Section" = [ordered]@{ "Key" = , @() } }
+
+                Export-Ini @commonParameter -InputObject $iniObject -Format minified -SkipTrailingEqualSign
+                $fileContent = Get-Content -Path $testPath -Raw
+
+                $fileContent | Should -Be "[Section]${lf}Key${lf}"
+            }
+
+            It "writes a `$null entry of a repeated key without '=' when '-SkipTrailingEqualSign' is defined" {
+                $iniObject = [ordered]@{ "Section" = [ordered]@{ "Key" = [System.Collections.ArrayList]@("Value", $null, "") } }
+
+                Export-Ini @commonParameter -InputObject $iniObject -Format minified -SkipTrailingEqualSign
+                $fileContent = Get-Content -Path $testPath -Raw
+
+                $fileContent | Should -Be "[Section]${lf}Key=Value${lf}Key${lf}Key=${lf}"
+            }
+
+            It "keeps a repeated key without '=' when the file is read with Import-Ini" {
+                $original = Import-Ini -InputString "[Section]`nKey=Value`nKey"
+
+                Export-Ini @commonParameter -InputObject $original -SkipTrailingEqualSign
+                $result = Import-Ini -Path $testPath
+
+                $result["Section"]["Key"].Count | Should -Be 2
+                $result["Section"]["Key"][0] | Should -Be "Value"
+                $null -eq $result["Section"]["Key"][1] | Should -BeTrue
+            }
+
+            It "writes the key '__Comment' without a number as a key" {
+                $iniObject = [ordered]@{ "Section" = [ordered]@{ "__Comment" = "Value" } }
+
+                Export-Ini @commonParameter -InputObject $iniObject -Format minified -IgnoreComments
+                $fileContent = Get-Content -Path $testPath -Raw
+
+                $fileContent | Should -Be "[Section]${lf}__Comment=Value${lf}"
             }
 
             It "writes a key that only starts with '__Comment' as a key" {
