@@ -128,8 +128,9 @@
         $NoClobber,
 
         # Specifies the character used to indicate a comment.
+        # Only a single character is accepted, because Import-Ini only recognizes single-character comment markers.
         [Parameter()]
-        [String]
+        [Char]
         $CommentChar = ";",
 
         # Determines the format of how to write the file.
