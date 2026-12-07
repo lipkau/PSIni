@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param()
 
-# PSResourceGet installs the build dependencies. PowerShell 7.4 and newer ship it, Windows PowerShell 5.1 doesn't.
+# PSResourceGet installs the build dependencies. PowerShell 7.4 and newer include it, Windows PowerShell 5.1 doesn't.
 # Download it from the PowerShell Gallery instead of installing it with PowerShellGet v2,
 # which on 5.1 first has to bootstrap the NuGet package provider.
 $psResourceGet = @{
@@ -12,25 +12,22 @@ $psResourceGet = @{
 }
 
 if (-not (Get-Module -Name $psResourceGet.Name -ListAvailable)) {
+    if ($PSVersionTable.PSEdition -ne 'Desktop') {
+        throw "PowerShell $($PSVersionTable.PSVersion) doesn't include $($psResourceGet.Name). Use PowerShell 7.4 or newer."
+    }
     Write-Output "Installing $($psResourceGet.Name) $($psResourceGet.Version)"
 
-    $userModules = if ($PSVersionTable.PSEdition -eq 'Desktop') {
-        Join-Path -Path ([Environment]::GetFolderPath('MyDocuments')) -ChildPath 'WindowsPowerShell/Modules'
-    }
-    elseif ($IsWindows) {
-        Join-Path -Path ([Environment]::GetFolderPath('MyDocuments')) -ChildPath 'PowerShell/Modules'
-    }
-    else {
-        Join-Path -Path ([Environment]::GetFolderPath('LocalApplicationData')) -ChildPath 'powershell/Modules'
-    }
+    # DoNotVerify: without it, GetFolderPath returns '' when the Documents folder doesn't exist yet.
+    $userModules = Join-Path -Path ([Environment]::GetFolderPath('MyDocuments', 'DoNotVerify')) -ChildPath 'WindowsPowerShell/Modules'
     $destination = Join-Path -Path $userModules -ChildPath "$($psResourceGet.Name)/$($psResourceGet.Version)"
     # Extract next to the destination and rename it when complete, so a failed run doesn't leave a partial module
     # that the next run takes for an installed one. A rename can't move a folder to another drive, so not in TEMP.
     $staging = "$destination.$([Guid]::NewGuid())"
-    $package = Join-Path -Path ([IO.Path]::GetTempPath()) -ChildPath "$($psResourceGet.Name).$($psResourceGet.Version).nupkg"
+    $package = Join-Path -Path ([IO.Path]::GetTempPath()) -ChildPath "$($psResourceGet.Name).$([Guid]::NewGuid()).nupkg"
 
     # Windows PowerShell 5.1 may not offer TLS 1.2 by default, and the PowerShell Gallery requires it.
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $securityProtocol = [Net.ServicePointManager]::SecurityProtocol
+    [Net.ServicePointManager]::SecurityProtocol = $securityProtocol -bor [Net.SecurityProtocolType]::Tls12
     try {
         Invoke-WebRequest -Uri "https://www.powershellgallery.com/api/v2/package/$($psResourceGet.Name)/$($psResourceGet.Version)" -OutFile $package -UseBasicParsing -ErrorAction Stop
         $hash = (Get-FileHash -Path $package -Algorithm SHA256).Hash
@@ -50,6 +47,7 @@ if (-not (Get-Module -Name $psResourceGet.Name -ListAvailable)) {
         Move-Item -LiteralPath $staging -Destination $destination -ErrorAction Stop
     }
     finally {
+        [Net.ServicePointManager]::SecurityProtocol = $securityProtocol
         Remove-Item -LiteralPath $package, $staging -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

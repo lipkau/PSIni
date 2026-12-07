@@ -59,14 +59,20 @@ The release workflow publishes to the PowerShell Gallery with `Invoke-Build -Tas
 To check that publishing works without releasing anything, publish to a local folder instead:
 
 ```pwsh
-$repository = New-Item -Path (Join-Path ([IO.Path]::GetTempPath()) 'PSIni-repository') -ItemType Directory -Force
-Register-PSResourceRepository -Name local -Uri $repository.FullName -Trusted
+$repository = New-Item -Path (Join-Path ([IO.Path]::GetTempPath()) "PSIni-repository-$([Guid]::NewGuid())") -ItemType Directory
+Register-PSResourceRepository -Name PSIniLocalTest -Uri $repository.FullName -Trusted -ErrorAction Stop
 Invoke-Build -Task Build
-Invoke-Build -Task Publish -VersionToPublish v99.0.0 -PSGalleryAPIKey unused -PublishRepository local
-Install-PSResource -Name PSIni -Version '[99.0.0]' -Repository local
+Invoke-Build -Task Publish -VersionToPublish v99.0.0 -PSGalleryAPIKey unused -PublishRepository PSIniLocalTest
+Install-PSResource -Name PSIni -Version '[99.0.0]' -Repository PSIniLocalTest
 ```
 
-Afterwards, remove it again with `Uninstall-PSResource -Name PSIni -Version '[99.0.0]'` and `Unregister-PSResourceRepository -Name local`.
+Clean up afterwards:
+
+```pwsh
+Uninstall-PSResource -Name PSIni -Version '[99.0.0]'
+Unregister-PSResourceRepository -Name PSIniLocalTest
+Remove-Item -Path $repository.FullName -Recurse
+```
 
 ## Development Container
 
