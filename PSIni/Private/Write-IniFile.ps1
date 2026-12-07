@@ -72,7 +72,8 @@
             # The error Out-File -NoClobber gives
             $errorId, $category = 'NoClobber', [System.Management.Automation.ErrorCategory]::ResourceExists
         }
-        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new($exception, $errorId, $category, $Path))
+        # Without a TargetObject, like Out-File's error
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new($exception, $errorId, $category, $null))
     }
     finally {
         if ($readOnlyFile) { $readOnlyFile.IsReadOnly = $true }

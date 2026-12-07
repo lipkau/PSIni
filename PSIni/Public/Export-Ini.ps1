@@ -127,7 +127,6 @@
         # "default" and [System.Text.Encoding]::Default mean the ANSI code page in Windows PowerShell 5.1, but UTF-8 in PowerShell 7.
         # Use ansi for the ANSI code page in both.
         [Parameter()]
-        [ValidateNotNullOrEmpty()]
         [Object]
         $Encoding = "UTF8",
 
@@ -197,10 +196,6 @@
         }
         catch {
             $PSCmdlet.ThrowTerminatingError($_)
-        }
-        if ($PSVersionTable.PSVersion.Major -ge 6 -and $fileEncoding.CodePage -eq 65000) {
-            # The warning Out-File gives in PowerShell 7, so -WarningAction Stop still prevents writing a UTF-7 file
-            Write-Warning "Encoding 'UTF-7' is obsolete, please use UTF-8."
         }
 
         $fileParameters = @{
@@ -312,6 +307,10 @@
                 NoClobber   = $NoClobber
                 Append      = $appendToFile
                 Force       = $Force
+            }
+            if ($PSVersionTable.PSVersion.Major -ge 6 -and $fileEncoding.CodePage -eq 65000) {
+                # The warning Out-File gives in PowerShell 7 on every write, so -WarningAction Stop still prevents writing a UTF-7 file
+                Write-Warning "Encoding 'UTF-7' is obsolete, please use UTF-8."
             }
             $writeError = $null
             Write-IniFile @writeParameters -ErrorVariable writeError

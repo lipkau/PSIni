@@ -62,7 +62,8 @@
         $errorItem = [System.Management.Automation.ErrorRecord]::new(
             [System.ArgumentException]::new($message, $_.Exception),
             'InvalidEncoding',
-            [System.Management.Automation.ErrorCategory]::InvalidArgument,
+            # The category the -Encoding validation of Export-Ini used before
+            [System.Management.Automation.ErrorCategory]::InvalidType,
             $InputObject
         )
         $errorItem.ErrorDetails = "Cannot process argument of parameter 'Encoding'. $message"

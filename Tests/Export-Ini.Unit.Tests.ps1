@@ -87,9 +87,18 @@ Describe "Export-Ini" -Tag "Unit" {
                 }
             }
 
-            It "rejects an unknown encoding" {
-                { Export-Ini -InputObject @{} -Path "TestDrive:\encoding.ini" -Encoding "NotAnEncoding" } |
-                    Should -Throw -ErrorId "InvalidEncoding,Export-Ini"
+            It "rejects the encoding '<encoding>' with the error it gave before" -TestCases @(
+                @{ encoding = "NotAnEncoding" }
+                @{ encoding = $null }
+                @{ encoding = "" }
+            ) {
+                $caught = $null
+                try { Export-Ini -InputObject @{} -Path "TestDrive:\encoding.ini" -Encoding $encoding }
+                catch { $caught = $_ }
+
+                $caught.FullyQualifiedErrorId | Should -Be "InvalidEncoding,Export-Ini"
+                $caught.CategoryInfo.Category | Should -Be "InvalidType"
+                $caught.Exception | Should -BeOfType ([System.ArgumentException])
             }
 
             It "writes the file and completes encodings when another 'Out-File' command exists" {
@@ -295,6 +304,20 @@ Describe "Export-Ini" -Tag "Unit" {
                 { Export-Ini -InputObject $defaultObject -FilePath "$TestDrive/[config].ini" } |
                     Should -Throw -ErrorId "FileOpenFailure,*"
                 Get-ChildItem -LiteralPath $TestDrive -Filter "*config*" | Should -BeNullOrEmpty
+            }
+
+            It "fails like Out-File for the wildcard path '<path>'" -TestCases @(
+                @{ path = "missing/*.ini"; errorId = "FileOpenFailure,*"; exceptionType = [System.IO.DirectoryNotFoundException] }
+                @{ path = "Env:PSINI_MISSING*"; errorId = "ReadWriteFileNotFileSystemProvider,*"; exceptionType = [System.Management.Automation.PSInvalidOperationException] }
+            ) {
+                $target = if ($path -like "Env:*") { $path } else { Join-Path -Path $TestDrive -ChildPath $path }
+
+                { Export-Ini -InputObject $defaultObject -FilePath $target } | Should -Throw -ErrorId $errorId -ExceptionType $exceptionType
+            }
+
+            It "doesn't warn about UTF-7 when '-WhatIf' is defined" {
+                { Export-Ini @commonParameter -InputObject $defaultObject -Encoding "utf7" -WhatIf -WarningAction Stop } | Should -Not -Throw
+                $testPath | Should -Not -Exist
             }
 
             Context "A write that fails" {
