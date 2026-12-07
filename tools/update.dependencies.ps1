@@ -6,7 +6,7 @@ $output = "@(`n"
 
 foreach ($module in $modules) {
     Write-Output "Checking for module: $($module.Name)"
-    $source = Find-Module $module.Name -Repository PSGallery -ErrorAction SilentlyContinue
+    $source = Find-PSResource -Name $module.Name -Repository PSGallery -ErrorAction SilentlyContinue
 
     if ($source.version -gt $module.RequiredVersion) {
         Write-Output "updating $($module.Name): v$($module.RequiredVersion) --> $($source.Version)"

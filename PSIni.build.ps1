@@ -8,7 +8,11 @@ param(
     [String] $VersionToPublish,
 
     [Parameter()]
-    [String] $PSGalleryAPIKey
+    [String] $PSGalleryAPIKey,
+
+    # The PSResourceGet repository the Publish task publishes to. Point it at a local repository to try a release.
+    [Parameter()]
+    [String] $PublishRepository = 'PSGallery'
 )
 
 Import-Module "$PSScriptRoot/tools/BuildTools.psm1" -Force
@@ -150,7 +154,16 @@ Task Test {
 Task Publish SetVersion, SignCode, Package, {
     Assert-True (-not [String]::IsNullOrEmpty($PSGalleryAPIKey)) "No key for the PSGallery"
 
-    Publish-Module -Path "$env:BHBuildOutput/$env:BHProjectName" -NuGetApiKey $PSGalleryAPIKey
+    # Publish-PSResource writes NuGet/NuGet.Config into the working directory of the process, which Set-Location
+    # doesn't change. Keep it out of the repository.
+    $workingDirectory = [Environment]::CurrentDirectory
+    [Environment]::CurrentDirectory = $env:BHBuildOutput
+    try {
+        Publish-PSResource -Path "$env:BHBuildOutput/$env:BHProjectName" -Repository $PublishRepository -ApiKey $PSGalleryAPIKey
+    }
+    finally {
+        [Environment]::CurrentDirectory = $workingDirectory
+    }
 }
 
 Task SignCode {
