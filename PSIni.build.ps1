@@ -18,29 +18,28 @@ param(
 Import-Module "$PSScriptRoot/tools/BuildTools.psm1" -Force
 Import-Module (Get-Dependency) -Force -ErrorAction Stop
 
-# Not BuildHelpers' Set-BuildEnvironment: on Windows it hangs when the commit message is larger than 4 KB.
-Remove-Item -Path env:\BH* -ErrorAction SilentlyContinue
-$env:BHProjectName = 'PSIni'
-$env:BHProjectPath = $PSScriptRoot
-$env:BHModulePath = "$env:BHProjectPath/$env:BHProjectName"
-$env:BHPSModuleManifest = "$env:BHModulePath/$env:BHProjectName.psd1"
-$env:BHBuildOutput = "$env:BHProjectPath/release"
+$projectName = 'PSIni'
+$modulePath = "$BuildRoot/$projectName"
+$moduleManifest = "$modulePath/$projectName.psd1"
+$buildOutput = "$BuildRoot/release"
+# Tests/Helpers/Resolve-ModuleSource.ps1 reads this to test the built module instead of the source.
+$env:PSINI_BUILD_OUTPUT = $buildOutput
 $OS, $OSVersion = Get-HostInformation
-# Add-ToModulePath -Path $env:BHBuildOutput
+# Add-ToModulePath -Path $buildOutput
 
 if ($VersionToPublish) {
     $VersionToPublish = $VersionToPublish.TrimStart('v') -as [Version]
 }
-$currentVersion = (Metadata\Get-Metadata -Path $env:BHPSModuleManifest) -as [Version]
-$builtManifestPath = "$env:BHBuildOutput/$env:BHProjectName/$env:BHProjectName.psd1"
+$currentVersion = (Metadata\Get-Metadata -Path $moduleManifest) -as [Version]
+$builtManifestPath = "$buildOutput/$projectName/$projectName.psd1"
 
 Task ShowDebugInfo {
     Write-Build Gray
-    Write-Build Gray ('BHProjectName               {0}' -f $env:BHProjectName)
-    Write-Build Gray ('BHProjectPath:              {0}' -f $env:BHProjectPath)
-    Write-Build Gray ('BHModulePath:               {0}' -f $env:BHModulePath)
-    Write-Build Gray ('BHPSModuleManifest:         {0}' -f $env:BHPSModuleManifest)
-    Write-Build Gray ('BHBuildOutput:              {0}' -f $env:BHBuildOutput)
+    Write-Build Gray ('ProjectName:                {0}' -f $projectName)
+    Write-Build Gray ('BuildRoot:                  {0}' -f $BuildRoot)
+    Write-Build Gray ('ModulePath:                 {0}' -f $modulePath)
+    Write-Build Gray ('ModuleManifest:             {0}' -f $moduleManifest)
+    Write-Build Gray ('BuildOutput:                {0}' -f $buildOutput)
     Write-Build Gray ('builtManifestPath:          {0}' -f $builtManifestPath)
     Write-Build Gray '-------------------------------------------------------'
     Write-Build Gray ('GITHUB_REF_NAME:            {0}' -f $env:GITHUB_REF_NAME)
@@ -56,13 +55,13 @@ Task ShowDebugInfo {
 }
 
 Task Clean {
-    Remove-Item $env:BHBuildOutput -Force -Recurse -ErrorAction SilentlyContinue
+    Remove-Item $buildOutput -Force -Recurse -ErrorAction SilentlyContinue
     Remove-Item "Test*.xml" -Force -ErrorAction SilentlyContinue
 }
 
 Task Build Clean, {
-    if (-not (Test-Path "$env:BHBuildOutput/$env:BHProjectName")) {
-        $null = New-Item -Path "$env:BHBuildOutput", "$env:BHBuildOutput/$env:BHProjectName" -ItemType Directory
+    if (-not (Test-Path "$buildOutput/$projectName")) {
+        $null = New-Item -Path "$buildOutput", "$buildOutput/$projectName" -ItemType Directory
     }
     # TODO:
     # replace data in manifest
@@ -70,23 +69,23 @@ Task Build Clean, {
 
 # Synopsis: Generate ./release structure
 Task CopyModuleFiles {
-    Copy-Item -Path "$env:BHModulePath/*" -Destination "$env:BHBuildOutput/$env:BHProjectName" -Recurse -Force
+    Copy-Item -Path "$modulePath/*" -Destination "$buildOutput/$projectName" -Recurse -Force
     Copy-Item -Path @(
-        "$env:BHProjectPath/CHANGELOG.md"
-        "$env:BHProjectPath/LICENSE"
-        "$env:BHProjectPath/README.md"
-    ) -Destination "$env:BHBuildOutput/$env:BHProjectName" -Force
+        "$BuildRoot/CHANGELOG.md"
+        "$BuildRoot/LICENSE"
+        "$BuildRoot/README.md"
+    ) -Destination "$buildOutput/$projectName" -Force
 
-    $null = New-Item -Path "$env:BHBuildOutput/Tests" -ItemType Directory -ErrorAction SilentlyContinue
-    Copy-Item -Path "$env:BHProjectPath/Tests" -Destination $env:BHBuildOutput -Recurse -Force
-    Copy-Item -Path "$env:BHProjectPath/PSScriptAnalyzerSettings.psd1" -Destination $env:BHBuildOutput -Force
+    $null = New-Item -Path "$buildOutput/Tests" -ItemType Directory -ErrorAction SilentlyContinue
+    Copy-Item -Path "$BuildRoot/Tests" -Destination $buildOutput -Recurse -Force
+    Copy-Item -Path "$BuildRoot/PSScriptAnalyzerSettings.psd1" -Destination $buildOutput -Force
 }
 
 # Synopsis: Compile all functions into the .psm1 file
 Task CompileModule {
     $regionsToKeep = @('Dependencies', 'Configuration')
 
-    $targetFile = "$env:BHBuildOutput/$env:BHProjectName/$env:BHProjectName.psm1"
+    $targetFile = "$buildOutput/$projectName/$projectName.psm1"
     $content = Get-Content -Encoding UTF8 -LiteralPath $targetFile
     $capture = $false
     $compiled = ""
@@ -104,8 +103,8 @@ Task CompileModule {
         }
     }
 
-    $PublicFunctions = @( Get-ChildItem -Path "$env:BHBuildOutput/$env:BHProjectName/Public/*.ps1" -ErrorAction SilentlyContinue )
-    $PrivateFunctions = @( Get-ChildItem -Path "$env:BHBuildOutput/$env:BHProjectName/Private/*.ps1" -ErrorAction SilentlyContinue )
+    $PublicFunctions = @( Get-ChildItem -Path "$buildOutput/$projectName/Public/*.ps1" -ErrorAction SilentlyContinue )
+    $PrivateFunctions = @( Get-ChildItem -Path "$buildOutput/$projectName/Private/*.ps1" -ErrorAction SilentlyContinue )
 
     foreach ($function in @($PublicFunctions + $PrivateFunctions)) {
         $compiled += (Get-Content -Path $function.FullName -Raw)
@@ -115,15 +114,15 @@ Task CompileModule {
     Set-Content -LiteralPath $targetFile -Value $compiled -Encoding UTF8 -Force
     Remove-Utf8Bom -Path $targetFile
 
-    "Private", "Public" | ForEach-Object { Remove-Item -Path "$env:BHBuildOutput/$env:BHProjectName/$_" -Recurse -Force }
+    "Private", "Public" | ForEach-Object { Remove-Item -Path "$buildOutput/$projectName/$_" -Recurse -Force }
 }
 
 # Synopsis: Update the manifest of the module
 Task UpdateManifest {
-    Remove-Module $env:BHProjectName -ErrorAction SilentlyContinue
-    Import-Module $env:BHPSModuleManifest -Force
-    $moduleAlias = Get-Alias | Where-Object { $_.ModuleName -eq "$env:BHProjectName" }
-    $moduleFunctions = (Get-ChildItem "$env:BHModulePath/Public/*.ps1").BaseName
+    Remove-Module $projectName -ErrorAction SilentlyContinue
+    Import-Module $moduleManifest -Force
+    $moduleAlias = Get-Alias | Where-Object { $_.ModuleName -eq "$projectName" }
+    $moduleFunctions = (Get-ChildItem "$modulePath/Public/*.ps1").BaseName
 
     Metadata\Update-Metadata -Path $builtManifestPath -PropertyName "FunctionsToExport" -Value @($moduleFunctions)
     Metadata\Update-Metadata -Path $builtManifestPath -PropertyName "AliasesToExport" -Value ''
@@ -142,7 +141,7 @@ Task SetVersion {
 Task Test {
     $pesterConfig = [PesterConfiguration]::Default
     $pesterConfig.Output.Verbosity = $PesterVerbosity
-    $pesterConfig.Run.path = @("$env:BHBuildOutput/Tests")
+    $pesterConfig.Run.path = @("$buildOutput/Tests")
     $pesterConfig.Run.PassThru = $true
     $PesterConfig.TestResult.Enabled = $true
     $pesterConfig.TestResult.OutputFormat = 'NUnitXml'
@@ -159,9 +158,9 @@ Task Publish SetVersion, SignCode, Package, {
     # Publish-PSResource writes NuGet/NuGet.Config into the working directory of the process, which Set-Location
     # doesn't change. Keep it out of the repository.
     $workingDirectory = [Environment]::CurrentDirectory
-    [Environment]::CurrentDirectory = $env:BHBuildOutput
+    [Environment]::CurrentDirectory = $buildOutput
     try {
-        Publish-PSResource -Path "$env:BHBuildOutput/$env:BHProjectName" -Repository $PublishRepository -ApiKey $PSGalleryAPIKey
+        Publish-PSResource -Path "$buildOutput/$projectName" -Repository $PublishRepository -ApiKey $PSGalleryAPIKey
     }
     finally {
         [Environment]::CurrentDirectory = $workingDirectory
@@ -173,8 +172,8 @@ Task SignCode {
 }
 
 Task Package {
-    $source = "$env:BHBuildOutput\$env:BHProjectName"
-    $destination = "$env:BHBuildOutput\$env:BHProjectName.zip"
+    $source = "$buildOutput\$projectName"
+    $destination = "$buildOutput\$projectName.zip"
 
     Assert-True { Test-Path $source } "Missing files to package"
 
