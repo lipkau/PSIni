@@ -8,10 +8,11 @@
 
         The result is an OrderedDictionary with one entry per section. Each section is an OrderedDictionary of its keys.
         Section and key names are case-insensitive, and the order of the file is kept.
+        If a section header appears more than once, only the keys after its last occurrence are kept.
 
         - Keys before the first section are stored in the section "_".
         - Comments are stored as the keys "__Comment1", "__Comment2", and so on, numbered per section, unless -IgnoreComments is used.
-        - A key that appears more than once in a section holds an ArrayList with one value per occurrence, in file order.
+        - A key that appears more than once within a section holds an ArrayList with one value per occurrence, in file order.
         - A line without "=" is a key with the value $null. A line such as "key=" is a key with an empty string.
         - Whitespace around key names and values is removed. Quotation marks around values are kept.
 

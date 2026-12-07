@@ -22,7 +22,7 @@
     )
 
     begin {
-        $commentRegex = "^$([regex]::Escape($script:CommentPrefix))\d*$"
+        $commentRegex = "^$([regex]::Escape($script:CommentPrefix))\d+$"
     }
 
     process {
@@ -54,7 +54,8 @@
             else {
                 foreach ($entry in $InputObject[$key]) {
                     $PSCmdlet.WriteVerbose("$($MyInvocation.MyCommand.Name):: Writing key: $key")
-                    "${key}${Delimiter}${entry}"
+                    # A $null entry is a repeated key without "=", as Import-Ini reads it.
+                    if ($null -eq $entry -and $SkipTrailingEqualSign) { "$key" } else { "${key}${Delimiter}${entry}" }
                 }
             }
         }

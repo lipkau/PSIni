@@ -400,6 +400,35 @@ Describe "Export-Ini" -Tag "Unit" {
                 $fileContent | Should -Be "[Section]${lf}Key=Value${lf}Key=${lf}Key=0${lf}"
             }
 
+            It "writes a `$null entry of a repeated key without '=' when '-SkipTrailingEqualSign' is defined" {
+                $iniObject = [ordered]@{ "Section" = [ordered]@{ "Key" = [System.Collections.ArrayList]@("Value", $null, "") } }
+
+                Export-Ini @commonParameter -InputObject $iniObject -Format minified -SkipTrailingEqualSign
+                $fileContent = Get-Content -Path $testPath -Raw
+
+                $fileContent | Should -Be "[Section]${lf}Key=Value${lf}Key${lf}Key=${lf}"
+            }
+
+            It "keeps a repeated key without '=' when the file is read with Import-Ini" {
+                $original = Import-Ini -InputString "[Section]`nKey=Value`nKey"
+
+                Export-Ini @commonParameter -InputObject $original -SkipTrailingEqualSign
+                $result = Import-Ini -Path $testPath
+
+                $result["Section"]["Key"].Count | Should -Be 2
+                $result["Section"]["Key"][0] | Should -Be "Value"
+                $null -eq $result["Section"]["Key"][1] | Should -BeTrue
+            }
+
+            It "writes the key '__Comment' without a number as a key" {
+                $iniObject = [ordered]@{ "Section" = [ordered]@{ "__Comment" = "Value" } }
+
+                Export-Ini @commonParameter -InputObject $iniObject -Format minified -IgnoreComments
+                $fileContent = Get-Content -Path $testPath -Raw
+
+                $fileContent | Should -Be "[Section]${lf}__Comment=Value${lf}"
+            }
+
             It "writes a key that only starts with '__Comment' as a key" {
                 $iniObject = [ordered]@{ "Section" = [ordered]@{ "__Commentary" = "Value"; "__Comment1" = "a comment" } }
 
