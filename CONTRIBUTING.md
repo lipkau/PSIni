@@ -42,6 +42,9 @@ _I will assume you already have PowerShell 7.4 or newer, or Windows PowerShell 5
     . ./tools/setup.ps1
     ```
 
+    On Linux, if you set `XDG_DATA_HOME`, unset it for the setup and the build.
+    PSResourceGet installs into `~/.local/share/powershell/Modules` regardless, but PowerShell then only searches `$XDG_DATA_HOME/powershell/Modules`.
+
 4. _make your changes (don't forget to extend the tests)_
 5. Build the module and run the tests locally
 
@@ -56,22 +59,23 @@ _I will assume you already have PowerShell 7.4 or newer, or Windows PowerShell 5
 ## Trying a release without publishing
 
 The release workflow publishes to the PowerShell Gallery with `Invoke-Build -Task Publish`.
-To check that publishing works without releasing anything, publish to a local folder instead:
+To check that publishing works without releasing anything, publish to a temporary local repository and load the module from the package it contains:
 
 ```pwsh
-$repository = New-Item -Path (Join-Path ([IO.Path]::GetTempPath()) "PSIni-repository-$([Guid]::NewGuid())") -ItemType Directory
-Register-PSResourceRepository -Name PSIniLocalTest -Uri $repository.FullName -Trusted -ErrorAction Stop
-Invoke-Build -Task Build
-Invoke-Build -Task Publish -VersionToPublish v99.0.0 -PSGalleryAPIKey unused -PublishRepository PSIniLocalTest
-Install-PSResource -Name PSIni -Version '[99.0.0]' -Repository PSIniLocalTest
-```
-
-Clean up afterwards:
-
-```pwsh
-Uninstall-PSResource -Name PSIni -Version '[99.0.0]'
-Unregister-PSResourceRepository -Name PSIniLocalTest
-Remove-Item -Path $repository.FullName -Recurse
+$test = New-Item -Path (Join-Path ([IO.Path]::GetTempPath()) "PSIni-publish-$([Guid]::NewGuid())") -ItemType Directory
+$repository = New-Item -Path (Join-Path $test.FullName 'repository') -ItemType Directory
+Register-PSResourceRepository -Name $test.Name -Uri $repository.FullName -Trusted -ErrorAction Stop
+try {
+    Invoke-Build -Task Build
+    Invoke-Build -Task Publish -VersionToPublish v99.0.0 -PSGalleryAPIKey unused -PublishRepository $test.Name
+    Save-PSResource -Name PSIni -Version '[99.0.0]' -Repository $test.Name -Path $test.FullName
+    Import-Module (Join-Path $test.FullName 'PSIni/99.0.0/PSIni.psd1') -PassThru
+}
+finally {
+    Remove-Module -Name PSIni -ErrorAction SilentlyContinue
+    Unregister-PSResourceRepository -Name $test.Name
+    Remove-Item -Path $test.FullName -Recurse -Force
+}
 ```
 
 ## Development Container

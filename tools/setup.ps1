@@ -43,8 +43,16 @@ if (-not (Get-Module -Name $psResourceGet.Name -ListAvailable)) {
         foreach ($item in '_rels', 'package', '[Content_Types].xml', '.signature.p7s', "$($psResourceGet.Name).nuspec") {
             Remove-Item -LiteralPath (Join-Path -Path $staging -ChildPath $item) -Recurse -Force -ErrorAction SilentlyContinue
         }
-        Remove-Item -LiteralPath $destination -Recurse -Force -ErrorAction SilentlyContinue
-        Move-Item -LiteralPath $staging -Destination $destination -ErrorAction Stop
+        try {
+            # Unlike Move-Item, this fails if the destination exists instead of moving the folder into it.
+            [IO.Directory]::Move($staging, $destination)
+        }
+        catch {
+            # The rename is atomic, so a manifest there means another run installed the module first.
+            if (-not (Test-Path -LiteralPath (Join-Path -Path $destination -ChildPath "$($psResourceGet.Name).psd1"))) {
+                throw
+            }
+        }
     }
     finally {
         [Net.ServicePointManager]::SecurityProtocol = $securityProtocol
