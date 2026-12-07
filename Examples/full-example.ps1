@@ -23,25 +23,6 @@ $ErrorActionPreference = 'Stop'
 
 Write-Host "== Comprehensive PSIni Usage Example ==" -ForegroundColor Cyan
 
-# Check if PSIni module is available and import it
-try {
-    Import-Module PSIni -ErrorAction Stop
-    Write-Host "Successfully imported PSIni module" -ForegroundColor Green
-}
-catch {
-    Write-Host "PSIni module not found. Attempting to install..." -ForegroundColor Yellow
-    try {
-        Install-Module -Name PSIni -Scope CurrentUser -Force
-        Import-Module PSIni
-        Write-Host "Successfully installed and imported PSIni module" -ForegroundColor Green
-    }
-    catch {
-        Write-Host "Failed to install PSIni module. Please install it manually." -ForegroundColor Red
-        Write-Host "Error: $_" -ForegroundColor Red
-        return
-    }
-}
-
 # Step 1: Create INI content from scratch
 Write-Host "`n== Step 1: Creating INI Content ==" -ForegroundColor Cyan
 
