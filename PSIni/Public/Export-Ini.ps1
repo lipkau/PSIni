@@ -87,8 +87,8 @@
         $InputObject,
 
         # Specifies the path to the output file.
-        # Like Out-File, a path with wildcard characters writes to the existing file it matches, and fails if it matches more than one.
-        # When it matches no file, the path is used as it's typed.
+        # Like Out-File, a path with wildcard characters writes to the existing file it matches.
+        # It fails when it matches no file or more than one. Use -LiteralPath for a file name with characters such as [ or ].
         [Parameter( Mandatory, Position = 0, ParameterSetName = "Path") ]
         [ValidateScript( { Invoke-ConditionalParameterValidationPath -InputObject $_ } )]
         [Alias( "Path" )]
@@ -263,52 +263,17 @@
         }
 
         $path = if ($LiteralPath) { $LiteralPath } else { $FilePath }
-        $provider = $null
-        $drive = $null
-        $matchingPaths = @()
-        if ($FilePath -and [System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters($FilePath)) {
-            # Like Out-File -FilePath: write to the one existing file the wildcards match.
-            # Unlike Out-File, a path that matches no file, such as "[config].ini", is used as it's typed instead of failing.
-            try {
-                $matchingPaths = @($PSCmdlet.SessionState.Path.GetResolvedProviderPathFromPSPath($FilePath, [ref]$provider))
-            }
-            catch [System.Management.Automation.ItemNotFoundException] {
-                # The folder doesn't exist; writing to the path as typed reports that
-                $matchingPaths = @()
-            }
-        }
-        if ($matchingPaths.Count -eq 1) {
-            $resolvedPath = $matchingPaths[0]
-        }
-        else {
-            $resolvedPath = $PSCmdlet.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path, [ref]$provider, [ref]$drive)
-        }
-
-        if ($provider.Name -ne 'FileSystem') {
-            # Like Out-File. Otherwise a path such as Env:PATH would be written to a file named PATH in the current directory.
-            $errorItem = [System.Management.Automation.ErrorRecord]::new(
-                ([System.NotSupportedException]"Export-Ini only writes to the FileSystem provider, not to the $($provider.Name) provider of '$path'."),
-                'ReadWriteFileNotFileSystemProvider',
-                [System.Management.Automation.ErrorCategory]::InvalidArgument,
-                $path
-            )
-            $PSCmdlet.ThrowTerminatingError($errorItem)
-        }
-        if ($matchingPaths.Count -gt 1) {
-            $errorItem = [System.Management.Automation.ErrorRecord]::new(
-                ([System.ArgumentException]"The path '$FilePath' matches more than one file: $($matchingPaths -join ', ')."),
-                'ReadWriteMultipleFilesNotSupported',
-                [System.Management.Automation.ErrorCategory]::InvalidArgument,
-                $FilePath
-            )
-            $PSCmdlet.ThrowTerminatingError($errorItem)
-        }
-
-        # When several dictionaries are piped in, append every one after the first,
-        # instead of replacing the file each time.
-        $appendToFile = $Append -or $writtenPaths.Contains($resolvedPath)
-
         if ($PSCmdlet.ShouldProcess((Split-Path $path -Leaf), "Write")) {
+            $resolvedPath = Resolve-IniFilePath -Path $path -Literal:([Boolean]$LiteralPath)
+            if (-not $resolvedPath) {
+                # Resolve-IniFilePath reported why; go on with the next object, as Export-Ini did when Out-File failed
+                return
+            }
+
+            # When several dictionaries are piped in, append every one after the first,
+            # instead of replacing the file each time.
+            $appendToFile = $Append -or $writtenPaths.Contains($resolvedPath)
+
             # Keys without a section can't be placed before the sections that are already in the file.
             if ($appendToFile -and $keysWithoutSection.Count -and (Test-Path -LiteralPath $resolvedPath -PathType Leaf)) {
                 $existingSection = $false
@@ -348,14 +313,11 @@
                 Append      = $appendToFile
                 Force       = $Force
             }
-            try {
-                Write-IniFile @writeParameters
+            $writeError = $null
+            Write-IniFile @writeParameters -ErrorVariable writeError
+            if (-not $writeError) {
+                $null = $writtenPaths.Add($resolvedPath)
             }
-            catch {
-                # Reported as an error of Export-Ini, not of the private function
-                $PSCmdlet.ThrowTerminatingError($_)
-            }
-            $null = $writtenPaths.Add($resolvedPath)
         }
     }
 

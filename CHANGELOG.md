@@ -29,7 +29,6 @@ There is no v4.0.2. The fixes planned for it were never published on their own a
 * Fixed `Export-Ini -SkipTrailingEqualSign` writing a repeated key without `=` as `key=`, so `Import-Ini` read it back as an empty string instead of `$null` @lipkau #203
 * Fixed `Export-Ini -Encoding` rejecting `[System.Text.Encoding]` objects such as `([System.Text.Encoding]::Unicode)`, and `Import-Ini -Encoding` rejecting names such as `ansi` or `unicode`. Both now accept the same values: an encoding name, a code page number such as `936`, a .NET encoding name such as `gbk`, or a `[System.Text.Encoding]` object @lipkau #204
 * Fixed `Export-Ini` not being able to write code page encodings such as GBK, or UTF-8 without a BOM, in Windows PowerShell 5.1 @lipkau #204
-* Fixed `Export-Ini -FilePath` failing on a path with square brackets that matches no file, such as `[config].ini`. Such a path is now used as it's typed @lipkau #204
 
 ### Changed
 
@@ -39,7 +38,7 @@ There is no v4.0.2. The fixes planned for it were never published on their own a
 * `Export-Ini` only writes keys named like the comments `Import-Ini` creates (`__Comment1`, `__Comment2`, …) as comments. Other keys that start with `__Comment`, such as `__Commentary` or `__Comment` without a number, are written as normal keys and `-IgnoreComments` no longer drops them @lipkau #192 #203
 * `Export-Ini -CommentChar` is now a `[Char]` instead of a `[String]`. A value longer than one character already failed when writing @lipkau #200
 * The `-Encoding` parameter of `Import-Ini` and `Export-Ini` is now of type `[Object]`. Encoding names keep the meaning they have for `Out-File` in the running PowerShell, so `utf8` still writes a BOM in Windows PowerShell 5.1 and none in PowerShell 7. Use `utf8BOM` or `utf8NoBOM`, which now also work in 5.1, to get the same file in both @lipkau #204
-* `Export-Ini` writes files itself instead of calling `Out-File`. The bytes it writes and the behaviour of `-Append`, `-NoClobber`, `-Force` and wildcards in `-FilePath` stay the same. Errors while writing now come from `Export-Ini`: check scripts that match the `FullyQualifiedErrorId` of `Out-File` (`…,Microsoft.PowerShell.Commands.OutFileCommand`). Such an error now stops `Export-Ini`, so the next dictionaries from the pipeline aren't written either @lipkau #204
+* `Export-Ini` writes files itself instead of calling `Out-File`. The bytes it writes, `-Append`, `-NoClobber`, `-Force`, `-WhatIf` and wildcards in `-FilePath` behave as before, and a failed write still only stops writing that dictionary. Errors keep the error ID, category and exception type `Out-File` gave them (such as `NoClobber` or `FileOpenFailure`), but their `FullyQualifiedErrorId` no longer ends in `,Microsoft.PowerShell.Commands.OutFileCommand`, and `-ErrorVariable` can hold more than one record per failed write. Check scripts that compare the full `FullyQualifiedErrorId` or count the errors @lipkau #204
 * `Import-Ini` reads lines with whitespace before the comment character as comments. If your files have indented lines that start with the comment character, check code that read them as keys @lipkau #200
 
 ## v4.0.1 - 2025-05-27

@@ -2,7 +2,9 @@
     # Writes lines to a file with any [System.Text.Encoding].
     # Export-Ini can't use Out-File for this: in Windows PowerShell 5.1, Out-File only accepts a fixed set of encoding names.
     # -Append, -NoClobber and -Force behave like they do for Out-File.
-    # Throws an ErrorRecord, so Export-Ini can report it as its own error with $PSCmdlet.ThrowTerminatingError($_).
+    # Like Out-File's errors, a failure is a terminating error of this call only, so Export-Ini goes on with the next
+    # object from the pipeline, and -ErrorAction and try/catch behave as they did with Out-File.
+    [CmdletBinding()]
     param(
         [AllowEmptyCollection()]
         [AllowEmptyString()]
@@ -70,7 +72,7 @@
             # The error Out-File -NoClobber gives
             $errorId, $category = 'NoClobber', [System.Management.Automation.ErrorCategory]::ResourceExists
         }
-        throw [System.Management.Automation.ErrorRecord]::new($exception, $errorId, $category, $Path)
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new($exception, $errorId, $category, $Path))
     }
     finally {
         if ($readOnlyFile) { $readOnlyFile.IsReadOnly = $true }

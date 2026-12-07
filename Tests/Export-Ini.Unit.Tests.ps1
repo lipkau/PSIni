@@ -242,7 +242,7 @@ Describe "Export-Ini" -Tag "Unit" {
 
             It "does not overwrite an existing file when '-NoClobber' is defined" {
                 Export-Ini @commonParameter -InputObject $defaultObject
-                { Export-Ini @commonParameter -InputObject $additionalObject -NoClobber } | Should -Throw -ErrorId "NoClobber,Export-Ini"
+                { Export-Ini @commonParameter -InputObject $additionalObject -NoClobber } | Should -Throw -ErrorId "NoClobber,*" -ExceptionType ([System.IO.IOException])
                 Get-Content -Path $testPath -Raw | Should -Be $defaultFileContent
             }
 
@@ -255,7 +255,7 @@ Describe "Export-Ini" -Tag "Unit" {
 
                 Push-Location -Path $TestDrive
                 try {
-                    { Export-Ini @parameters } | Should -Throw -ErrorId "ReadWriteFileNotFileSystemProvider,Export-Ini"
+                    { Export-Ini @parameters } | Should -Throw -ErrorId "ReadWriteFileNotFileSystemProvider,*"
                     Join-Path -Path $TestDrive -ChildPath "PSINI_TEST" | Should -Not -Exist
                 }
                 finally {
@@ -286,15 +286,57 @@ Describe "Export-Ini" -Tag "Unit" {
                 Export-Ini -InputObject $defaultObject -FilePath "$TestDrive/multiple2.ini"
 
                 { Export-Ini -InputObject $additionalObject -FilePath "$TestDrive/multiple?.ini" } |
-                    Should -Throw -ErrorId "ReadWriteMultipleFilesNotSupported,Export-Ini"
+                    Should -Throw -ErrorId "ReadWriteMultipleFilesNotSupported,*"
                 Get-Content -LiteralPath "$TestDrive/multiple1.ini" -Raw | Should -Be $defaultFileContent
                 Get-Content -LiteralPath "$TestDrive/multiple2.ini" -Raw | Should -Be $defaultFileContent
             }
 
-            It "uses a '-FilePath' whose wildcards match no file as it's typed" {
-                Export-Ini -InputObject $defaultObject -FilePath "$TestDrive/[config].ini" -ErrorAction Stop
+            It "does not write when the wildcards of '-FilePath' match no file" {
+                { Export-Ini -InputObject $defaultObject -FilePath "$TestDrive/[config].ini" } |
+                    Should -Throw -ErrorId "FileOpenFailure,*"
+                Get-ChildItem -LiteralPath $TestDrive -Filter "*config*" | Should -BeNullOrEmpty
+            }
 
-                Get-Content -LiteralPath "$TestDrive/[config].ini" -Raw | Should -Be $defaultFileContent
+            Context "A write that fails" {
+                BeforeAll {
+                    $script:missingFolderPath = Join-Path -Path $TestDrive -ChildPath "missing/output.ini"
+                }
+
+                It "goes on with the next object from the pipeline, like Out-File did" {
+                    # In its own PowerShell: inside a try block, such as the one Pester runs this test in,
+                    # the error stops the pipeline, as it did with Out-File.
+                    $powershell = [System.Management.Automation.PowerShell]::Create()
+                    try {
+                        $null = $powershell.AddScript({
+                                param($ModulePath, $Path)
+                                Import-Module $ModulePath
+                                $processed = 0
+                                @{ a = 1 }, @{ b = 2 }, @{ c = 3 } |
+                                    ForEach-Object { $processed++; $_ } |
+                                    Export-Ini -FilePath $Path -ErrorAction SilentlyContinue
+                                $processed
+                            }).AddArgument((Get-Module -Name PSIni).Path).AddArgument($missingFolderPath)
+                        $processed = $powershell.Invoke()
+
+                        $processed | Should -Be 3
+                    }
+                    finally {
+                        $powershell.Dispose()
+                    }
+                }
+
+                It "is a terminating error inside try/catch" {
+                    $caught = $null
+                    try {
+                        $defaultObject, $additionalObject | Export-Ini -FilePath $missingFolderPath
+                    }
+                    catch {
+                        $caught = $_
+                    }
+
+                    $caught.FullyQualifiedErrorId | Should -BeLike "FileOpenFailure,*"
+                    $caught.Exception | Should -BeOfType ([System.IO.DirectoryNotFoundException])
+                }
             }
         }
 
