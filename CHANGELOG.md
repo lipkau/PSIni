@@ -29,7 +29,6 @@ There is no v4.0.2. The fixes planned for it were never published on their own a
 
 ### Changed
 
-* `Export-Ini -SkipTrailingEqualSign` now writes an empty string as `key=`. Only `$null` is written as `key`. If you used empty strings to write keys without `=`, use `$null` instead @lipkau #184
 * `Import-Ini` keeps every occurrence of a repeated key, including ones without `=`, instead of overwriting earlier values. Check code that reads keys which can appear more than once: their value is now an `ArrayList` @lipkau #185
 * Piping several dictionaries into one `Export-Ini` call writes all of them. Before, unless you used `-Append`, each one replaced the file and only the last was kept. Now the first replaces the file and the others are appended @lipkau #192
 * `Export-Ini` warns when `-Append` adds keys without a section to a file that already has sections, because `Import-Ini` reads them as part of the last section @lipkau #192

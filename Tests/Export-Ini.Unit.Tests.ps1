@@ -355,7 +355,7 @@ Describe "Export-Ini" -Tag "Unit" {
             }
 
             It "writes out keys without trailing equal sign when no value is assigned" {
-                $expectedFileContent = "[NoValues]${lf}Key1${lf}Key2=${lf}"
+                $expectedFileContent = "[NoValues]${lf}Key1${lf}Key2${lf}"
 
                 Export-Ini @commonParameter -InputObject $objectWithEmptyKeys -Format minified -SkipTrailingEqualSign
                 $fileContent = Get-Content -Path $testPath -Raw
@@ -380,7 +380,7 @@ Describe "Export-Ini" -Tag "Unit" {
             It "writes the value '<value>' as '<expected>' when '-SkipTrailingEqualSign' is defined" -TestCases @(
                 @{ value = 0; expected = "Key=0" }
                 @{ value = $false; expected = "Key=False" }
-                @{ value = ""; expected = "Key=" }
+                @{ value = ""; expected = "Key" }
                 @{ value = $null; expected = "Key" }
             ) {
                 $iniObject = [ordered]@{ "Section" = [ordered]@{ "Key" = $value } }
