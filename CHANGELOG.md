@@ -10,7 +10,7 @@ There is no v4.0.2. The fixes planned for it were never published on their own a
 ### Added
 
 * Added `config`, `configuration` and `settings` tags and a release notes link to the module manifest @lipkau #187
-* Documented the structure of the dictionary `Import-Ini` returns in its help: keys outside a section, comments, repeated keys and keys without `=` @lipkau #PR
+* Documented the structure of the dictionary `Import-Ini` returns in its help: keys outside a section, comments, repeated keys and keys without `=` @lipkau #202
 
 ### Fixed
 
@@ -24,7 +24,7 @@ There is no v4.0.2. The fixes planned for it were never published on their own a
 * Fixed `Import-Ini` and `Export-Ini` being slow on large files. A 50,000-line file now takes about 1.6 seconds to import and to export, instead of 11 and 20 seconds @lipkau #199
 * Fixed `Import-Ini` reading indented comments such as `  ; note` as keys. This worked in v3 and broke in v4.0.0 @lipkau #200
 * Fixed `Import-Ini -CommentChar` failing or matching the wrong lines when it contains `]`, `^`, `\` or `-` @lipkau #200
-* Fixed a broken link in the examples' README @lipkau #PR
+* Fixed a broken link in the examples' README @lipkau #202
 
 ### Changed
 
