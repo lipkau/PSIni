@@ -18,21 +18,24 @@ param(
 Import-Module "$PSScriptRoot/tools/BuildTools.psm1" -Force
 Import-Module (Get-Dependency) -Force -ErrorAction Stop
 
+# Not BuildHelpers' Set-BuildEnvironment: on Windows it hangs when the commit message is larger than 4 KB.
 Remove-Item -Path env:\BH* -ErrorAction SilentlyContinue
-Set-BuildEnvironment -BuildOutput '$ProjectPath/release' -ErrorAction SilentlyContinue
+$env:BHProjectName = 'PSIni'
+$env:BHProjectPath = $PSScriptRoot
+$env:BHModulePath = "$env:BHProjectPath/$env:BHProjectName"
+$env:BHPSModuleManifest = "$env:BHModulePath/$env:BHProjectName.psd1"
+$env:BHBuildOutput = "$env:BHProjectPath/release"
 $OS, $OSVersion = Get-HostInformation
 # Add-ToModulePath -Path $env:BHBuildOutput
 
 if ($VersionToPublish) {
     $VersionToPublish = $VersionToPublish.TrimStart('v') -as [Version]
 }
-$currentVersion = (Get-Metadata -Path $env:BHPSModuleManifest) -as [Version]
+$currentVersion = (Metadata\Get-Metadata -Path $env:BHPSModuleManifest) -as [Version]
 $builtManifestPath = "$env:BHBuildOutput/$env:BHProjectName/$env:BHProjectName.psd1"
 
 Task ShowDebugInfo {
     Write-Build Gray
-    Write-Build Gray ('BHBuildSystem:              {0}' -f $env:BHBuildSystem)
-    Write-Build Gray '-------------------------------------------------------'
     Write-Build Gray ('BHProjectName               {0}' -f $env:BHProjectName)
     Write-Build Gray ('BHProjectPath:              {0}' -f $env:BHProjectPath)
     Write-Build Gray ('BHModulePath:               {0}' -f $env:BHModulePath)
@@ -40,10 +43,9 @@ Task ShowDebugInfo {
     Write-Build Gray ('BHBuildOutput:              {0}' -f $env:BHBuildOutput)
     Write-Build Gray ('builtManifestPath:          {0}' -f $builtManifestPath)
     Write-Build Gray '-------------------------------------------------------'
-    Write-Build Gray ('BHBranchName:               {0}' -f $env:BHBranchName)
-    Write-Build Gray ('BHCommitHash:               {0}' -f $env:BHCommitHash)
-    Write-Build Gray ('BHCommitMessage:            {0}' -f $env:BHCommitMessage)
-    Write-Build Gray ('BHBuildNumber               {0}' -f $env:BHBuildNumber)
+    Write-Build Gray ('GITHUB_REF_NAME:            {0}' -f $env:GITHUB_REF_NAME)
+    Write-Build Gray ('GITHUB_SHA:                 {0}' -f $env:GITHUB_SHA)
+    Write-Build Gray ('GITHUB_RUN_NUMBER:          {0}' -f $env:GITHUB_RUN_NUMBER)
     Write-Build Gray ('CurrentVersion              {0}' -f $currentVersion)
     Write-Build Gray ('VersionToPublish            {0}' -f $VersionToPublish)
     Write-Build Gray '-------------------------------------------------------'
