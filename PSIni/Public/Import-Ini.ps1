@@ -80,6 +80,7 @@
 
         # Specify what characters should be describe a comment.
         # Lines starting with the characters provided will be rendered as comments.
+        # Whitespace before the comment character is allowed.
         # Default: ";"
         [Parameter()]
         [ValidateNotNullOrEmpty()]
@@ -98,10 +99,12 @@
     begin {
         Write-Verbose "$($MyInvocation.MyCommand.Name):: Function started"
 
-        $listOfCommentChars = $CommentChar -join ''
-        $commentRegex = "^[$listOfCommentChars](.*)$"
+        # Written as \uXXXX so that characters such as ']', '^', '\' and '-' are literal inside a character class.
+        # [regex]::Escape() doesn't escape ']' or '-'.
+        $commentCharClass = -join ($CommentChar | ForEach-Object { '\u{0:X4}' -f [int]$_ })
+        $commentRegex = "^\s*[$commentCharClass](.*)$"
         $sectionRegex = "^\s*\[(.+)\]"
-        $keyRegex = "^([^$listOfCommentChars]+?)=(.*)$"
+        $keyRegex = "^([^$commentCharClass]+?)=(.*)$"
 
         Write-DebugMessage ("commentRegex is $commentRegex")
         Write-DebugMessage ("sectionRegex is $sectionRegex")

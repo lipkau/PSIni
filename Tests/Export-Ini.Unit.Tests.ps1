@@ -29,7 +29,7 @@ Describe "Export-Ini" -Tag "Unit" {
 
         It "has a parameter '<parameter>' of type '<type>'" -TestCases @(
             @{ parameter = "Append"; type = "Switch" }
-            @{ parameter = "CommentChar"; type = "String" }
+            @{ parameter = "CommentChar"; type = "Char" }
             @{ parameter = "Encoding"; type = "String" }
             @{ parameter = "FilePath"; type = "String" }
             @{ parameter = "Force"; type = "Switch" }
@@ -257,6 +257,20 @@ Describe "Export-Ini" -Tag "Unit" {
                 $fileContent = Get-Content -Path $testPath -Raw
 
                 $fileContent | Should -Be $expectedFileContent
+            }
+
+            It "rejects a multi-character -CommentChar during parameter binding" {
+                { Export-Ini @commonParameter -InputObject $defaultObject -CommentChar "//" -ErrorAction Stop } |
+                    Should -Throw -ErrorId "ParameterArgumentTransformationError,Export-Ini"
+            }
+
+            It "round-trips a comment with a custom -CommentChar" {
+                $ini = @{ Section = @{ __Comment1 = "hello=x" } }
+
+                Export-Ini @commonParameter -InputObject $ini -CommentChar "#"
+                $result = Import-Ini -Path $testPath -CommentChar "#"
+
+                $result["Section"]["__Comment1"] | Should -Be "hello=x"
             }
 
             It "saves the ini file minified with '-Format minified'" {

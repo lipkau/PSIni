@@ -185,6 +185,35 @@ Describe "Import-Ini" -Tag "Unit" {
                 $withoutComments["Strings"].GetEnumerator().Name | Should -Not -Contain "__Comment1"
             }
 
+            It "reads comments indented with spaces or tabs" {
+                $result = Import-Ini -InputString "[section]`n  ;  hello=x  `n`t; goodbye=y`nKey=Value"
+
+                $result["section"].Keys | Should -Be "__Comment1", "__Comment2", "Key"
+                $result["section"]["__Comment1"] | Should -Be "hello=x"
+                $result["section"]["__Comment2"] | Should -Be "goodbye=y"
+                $result["section"]["Key"] | Should -Be "Value"
+            }
+
+            It "drops comments indented with spaces or tabs when -IgnoreComments is provided" {
+                $result = Import-Ini -InputString "[section]`n  ; hello=x`n`t; goodbye=y`nKey=Value" -IgnoreComments
+
+                $result["section"].Keys | Should -HaveCount 1
+                $result["section"]["Key"] | Should -Be "Value"
+            }
+
+            It "matches the comment marker '<marker>' literally with -CommentChar '<setting>'" -TestCases @(
+                @{ marker = "]"; setting = "]"; commentChars = @("]") }
+                @{ marker = "^"; setting = "^"; commentChars = @("^") }
+                @{ marker = "\"; setting = "\"; commentChars = @("\") }
+                @{ marker = "-"; setting = "-"; commentChars = @("-") }
+                @{ marker = "-"; setting = ";,-,#"; commentChars = @(";", "-", "#") }
+            ) {
+                $result = Import-Ini -InputString "[section]`n${marker} hello=x`nKey=Value" -CommentChar $commentChars -ErrorAction Stop
+
+                $result["section"]["__Comment1"] | Should -Be "hello=x"
+                $result["section"]["Key"] | Should -Be "Value"
+            }
+
             It "can process a key named 'Comment'" {
                 $dictOut["Strings"]["Comment"] | Should -Be "This is a key named Comment"
             }
