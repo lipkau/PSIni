@@ -377,13 +377,14 @@ Describe "Export-Ini" -Tag "Unit" {
                 $fileContent | Should -Be "[Section]${lf}${expected}${lf}"
             }
 
-            It "writes the value '<value>' as '<expected>' when '-SkipTrailingEqualSign' is defined" -TestCases @(
-                @{ value = 0; expected = "Key=0" }
-                @{ value = $false; expected = "Key=False" }
-                @{ value = [System.DayOfWeek]::Sunday; expected = "Key=Sunday" }
-                @{ value = [char]0; expected = "Key" }
-                @{ value = ""; expected = "Key" }
-                @{ value = $null; expected = "Key" }
+            # <name> instead of <value>: Pester's XML report can't hold the NUL character of [char]0.
+            It "writes the value <name> as '<expected>' when '-SkipTrailingEqualSign' is defined" -TestCases @(
+                @{ name = '0'; value = 0; expected = "Key=0" }
+                @{ name = '$false'; value = $false; expected = "Key=False" }
+                @{ name = '[DayOfWeek]::Sunday'; value = [System.DayOfWeek]::Sunday; expected = "Key=Sunday" }
+                @{ name = '[char]0'; value = [char]0; expected = "Key" }
+                @{ name = "''"; value = ""; expected = "Key" }
+                @{ name = '$null'; value = $null; expected = "Key" }
             ) {
                 $iniObject = [ordered]@{ "Section" = [ordered]@{ "Key" = $value } }
 

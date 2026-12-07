@@ -142,7 +142,9 @@ Task Test {
     $pesterConfig.TestResult.OutputFormat = 'NUnitXml'
     $pesterConfig.TestResult.OutputPath = "TestResults.xml"
 
-    if ((Invoke-Pester -Configuration $pesterConfig).FailedCount -gt 0) {
+    # Invoke-Pester returns nothing when it fails after running the tests, such as while writing TestResults.xml.
+    $result = Invoke-Pester -Configuration $pesterConfig
+    if ($result.Result -ne 'Passed') {
         throw "Tests failed"
     }
 }
