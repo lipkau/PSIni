@@ -27,3 +27,4 @@
 - [ ] My code follows the code style of this project.
 - [ ] I have added Pester Tests that describe what my changes should do.
 - [ ] I have updated the documentation accordingly.
+- [ ] I have added an entry to `CHANGELOG.md` under `## [NEXT VERSION]`, or the change isn't visible to users of the module.

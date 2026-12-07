@@ -81,7 +81,7 @@ Results:
 Returns the key "Key2" of the section "Category2" from the `./settings.ini` file:
 
 ```powershell
-$FileContent = Import-Ini -Path "C:\settings.ini"
+$FileContent = Import-Ini -Path ".\settings.ini"
 $FileContent["Category2"]["Key2"]
 ```
 
