@@ -3,6 +3,20 @@
 
 ## [NEXT VERSION] - YYYY-MM-DD
 
+### Added
+
+* Added tab completion of encoding names to `Import-Ini -Encoding` @lipkau #PR
+
+### Fixed
+
+* Fixed `Export-Ini -Encoding` rejecting `[System.Text.Encoding]` objects such as `([System.Text.Encoding]::Unicode)`, and `Import-Ini -Encoding` rejecting names such as `ansi` or `unicode`. Both now accept the same values: an encoding name, a code page number such as `936`, a .NET encoding name such as `gbk`, or a `[System.Text.Encoding]` object @lipkau #PR
+* Fixed `Export-Ini` not being able to write code page encodings such as GBK, or UTF-8 without a BOM, in Windows PowerShell 5.1 @lipkau #PR
+
+### Changed
+
+* The `-Encoding` parameter of `Import-Ini` and `Export-Ini` is now of type `[Object]`. Encoding names keep the meaning they have for `Out-File` in the running PowerShell, so `utf8` still writes a BOM in Windows PowerShell 5.1 and none in PowerShell 7. Use `utf8BOM` or `utf8NoBOM`, which now also work in 5.1, to get the same file in both @lipkau #PR
+* `Export-Ini` writes files itself instead of calling `Out-File`. `-Append`, `-NoClobber` and `-Force` work as before, but `-FilePath` no longer resolves wildcards: a path is used as it is typed. Check scripts that relied on a wildcard matching an existing file. Errors while writing are reported by `Write-IniFile` instead of `Out-File` @lipkau #PR
+
 ## v4.1.0 - 2026-12-07
 
 There is no v4.0.2. The fixes planned for it were never published on their own and are part of this release.

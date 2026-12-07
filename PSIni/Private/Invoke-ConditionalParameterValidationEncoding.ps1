@@ -1,16 +1,17 @@
 ﻿function Invoke-ConditionalParameterValidationEncoding {
-    param( [String] $InputObject )
+    param( [Object] $InputObject )
 
-    $allowedEncodings = Get-AllowedEncoding
-
-    if ($InputObject -notin $allowedEncodings) {
+    try {
+        $null = ConvertTo-Encoding -InputObject $InputObject
+    }
+    catch {
         $errorItem = [System.Management.Automation.ErrorRecord]::new(
-            ([System.ArgumentException]"Invalid Encoding"),
+            $_.Exception,
             'InvalidEncoding',
-            [System.Management.Automation.ErrorCategory]::InvalidType,
+            [System.Management.Automation.ErrorCategory]::InvalidArgument,
             $InputObject
         )
-        $errorItem.ErrorDetails = "Cannot validate argument on parameter 'Encoding'. The argument `"$InputObject`" does not belong to the set `"$($allowedEncodings -join ", ")`" specified by the ValidateSet attribute. Supply an argument that is in the set and then try the command again."
+        $errorItem.ErrorDetails = "Cannot validate argument on parameter 'Encoding'. $($_.Exception.Message)"
         $PSCmdlet.ThrowTerminatingError($errorItem)
     }
 

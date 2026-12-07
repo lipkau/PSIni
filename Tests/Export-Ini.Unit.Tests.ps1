@@ -30,7 +30,7 @@ Describe "Export-Ini" -Tag "Unit" {
         It "has a parameter '<parameter>' of type '<type>'" -TestCases @(
             @{ parameter = "Append"; type = "Switch" }
             @{ parameter = "CommentChar"; type = "Char" }
-            @{ parameter = "Encoding"; type = "String" }
+            @{ parameter = "Encoding"; type = "Object" }
             @{ parameter = "FilePath"; type = "String" }
             @{ parameter = "Force"; type = "Switch" }
             @{ parameter = "Format"; type = "String" }
@@ -78,18 +78,21 @@ Describe "Export-Ini" -Tag "Unit" {
                 Remove-Item -Path Function:\Out-File -ErrorAction SilentlyContinue
             }
 
-            It "only accepts the values for -Encoding which are supported by the powershell version" {
+            It "accepts the built-in Out-File encoding names" {
                 $builtInEncodings | Should -Not -BeNullOrEmpty
 
                 foreach ($encoding in $builtInEncodings) {
                     { Export-Ini -InputObject @{} -Path "TestDrive:\encoding.ini" -Encoding $encoding -Force -ErrorAction Stop } |
                         Should -Not -Throw
                 }
+            }
+
+            It "rejects an unknown encoding" {
                 { Export-Ini -InputObject @{} -Path "TestDrive:\encoding.ini" -Encoding "NotAnEncoding" } |
                     Should -Throw "*Encoding*"
             }
 
-            It "uses the built-in Out-File even when another 'Out-File' command exists" {
+            It "writes the file and completes encodings when another 'Out-File' command exists" {
                 function global:Out-File {
                     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Encoding', Justification = 'Only its ValidateSet matters: it gives this fake Out-File a different list of encodings.')]
                     param(
@@ -117,10 +120,18 @@ Describe "Export-Ini" -Tag "Unit" {
                 $completions | ForEach-Object { $_ | Should -BeLike "$word*" }
             }
 
-            It "completes an empty word to all supported encodings" {
+            It "completes an empty word to the built-in encoding names and PowerShell 5.1 additions" {
                 $completions = Get-EncodingCompletion -Word ""
 
-                $completions | Should -HaveCount @($builtInEncodings).Count
+                $expected = @($builtInEncodings)
+                if ($PSVersionTable.PSVersion.Major -eq 5) {
+                    $expected += "ansi", "utf8BOM", "utf8NoBOM", "bigendianutf32"
+                }
+
+                $completions | Should -HaveCount $expected.Count
+                foreach ($encoding in $expected) {
+                    $completions | Should -Contain $encoding
+                }
             }
         }
     }
@@ -227,7 +238,25 @@ Describe "Export-Ini" -Tag "Unit" {
 
             It "does not overwrite an existing file when '-NoClobber' is defined" {
                 Export-Ini @commonParameter -InputObject $defaultObject
-                { Export-Ini @commonParameter -InputObject $additionalObject -NoClobber } | Should -Throw
+                { Export-Ini @commonParameter -InputObject $additionalObject -NoClobber } | Should -Throw -ErrorId "NoClobber,*"
+                Get-Content -Path $testPath -Raw | Should -Be $defaultFileContent
+            }
+
+            It "does not write to a path of another provider with '<parameter>'" -TestCases @(
+                @{ parameter = "-FilePath" }
+                @{ parameter = "-LiteralPath" }
+            ) {
+                $parameters = @{ InputObject = $defaultObject }
+                $parameters[$parameter.TrimStart("-")] = "Env:PSINI_TEST"
+
+                Push-Location -Path $TestDrive
+                try {
+                    { Export-Ini @parameters } | Should -Throw -ErrorId "ReadWriteFileNotFileSystemProvider,Export-Ini"
+                    Join-Path -Path $TestDrive -ChildPath "PSINI_TEST" | Should -Not -Exist
+                }
+                finally {
+                    Pop-Location
+                }
             }
 
             It "can write a file name with special characters" {
@@ -307,7 +336,56 @@ Describe "Export-Ini" -Tag "Unit" {
                 (Get-FileEncoding -Path $testPath).Encoding | Should -Be "UTF32-LE"
             }
 
-            It "overwrites a read-only file only when '-Force' is defined" {
+            It "writes UTF-16LE when given a Unicode encoding object" {
+                Export-Ini @commonParameter -InputObject $defaultObject -Encoding ([System.Text.Encoding]::Unicode)
+
+                (Get-FileEncoding -Path $testPath).Encoding | Should -Be "UTF16-LE"
+            }
+
+            It "writes <expected> when given <label>" -TestCases @(
+                @{ label = "utf8BOM"; encoding = "utf8BOM"; expected = "UTF8-BOM" }
+                @{ label = "utf8NoBOM"; encoding = "utf8NoBOM"; expected = "UTF8" }
+                @{ label = "a UTF8Encoding object without a preamble"; encoding = [System.Text.UTF8Encoding]::new($false); expected = "UTF8" }
+            ) {
+                Export-Ini @commonParameter -InputObject $defaultObject -Encoding $encoding
+
+                (Get-FileEncoding -Path $testPath).Encoding | Should -Be $expected
+            }
+
+            It "writes GBK bytes and round-trips Chinese text using code page 936" {
+                $value = "$([char]0x4E2D)$([char]0x6587)"
+                $encoding = [System.Text.Encoding]::GetEncoding(936)
+                $object = @{ "_" = @{ Key = $value } }
+
+                Export-Ini @commonParameter -InputObject $object -Encoding 936 -Format minified
+
+                $file = Get-Item -LiteralPath $testPath
+                $actual = [System.IO.File]::ReadAllBytes($file.FullName)
+                $expected = $encoding.GetBytes("Key=$value$([Environment]::NewLine)")
+                [Convert]::ToBase64String($actual) | Should -BeExactly ([Convert]::ToBase64String($expected))
+
+                $result = Import-Ini -Path $testPath -Encoding "gbk" -ErrorAction Stop
+                $result["_"]["Key"] | Should -BeExactly $value
+            }
+
+            It "appends without writing a second BOM" {
+                $encoding = [System.Text.Encoding]::Unicode
+                Export-Ini @commonParameter -InputObject $defaultObject -Encoding "unicode"
+                Export-Ini @commonParameter -InputObject $additionalObject -Encoding "unicode" -Append -NoClobber
+
+                $file = Get-Item -LiteralPath $testPath
+                $actual = [System.IO.File]::ReadAllBytes($file.FullName)
+                $expected = $encoding.GetPreamble() + $encoding.GetBytes($defaultFileContent + $additionalFileContent)
+                [Convert]::ToBase64String($actual) | Should -BeExactly ([Convert]::ToBase64String($expected))
+            }
+
+            It "does not create a file when '-WhatIf' is defined" {
+                Export-Ini @commonParameter -InputObject $defaultObject -WhatIf
+
+                $testPath | Should -Not -Exist
+            }
+
+            It "overwrites a read-only file with '-Force' and restores the read-only attribute" {
                 Export-Ini @commonParameter -InputObject $defaultObject
                 $file = Get-Item -Path $testPath
                 $file.IsReadOnly = $true
@@ -318,6 +396,13 @@ Describe "Export-Ini" -Tag "Unit" {
 
                     Export-Ini @commonParameter -InputObject $additionalObject -Force
                     Get-Content -Path $testPath -Raw | Should -Be $additionalFileContent
+                    (Get-Item -LiteralPath $testPath).IsReadOnly | Should -BeTrue
+
+                    # An unpaired surrogate makes a strict encoding fail while the file is being written
+                    $strictEncoding = [System.Text.UTF8Encoding]::new($false, $true)
+                    { Export-Ini @commonParameter -InputObject @{ Key = [String][char]0xD800 } -Encoding $strictEncoding -Force } |
+                        Should -Throw
+                    (Get-Item -LiteralPath $testPath).IsReadOnly | Should -BeTrue
                 }
                 finally {
                     $file.Refresh()

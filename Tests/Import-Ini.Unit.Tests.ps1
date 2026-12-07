@@ -24,7 +24,7 @@ Describe "Import-Ini" -Tag "Unit" {
 
         It "has a parameter '<parameter>' of type '<type>'" -TestCases @(
             @{ parameter = "CommentChar"; type = "Char[]" }
-            @{ parameter = "Encoding"; type = "System.Text.Encoding" }
+            @{ parameter = "Encoding"; type = "Object" }
             @{ parameter = "IgnoreComments"; type = "Switch" }
             @{ parameter = "IgnoreEmptySections"; type = "Switch" }
             @{ parameter = "InputString"; type = "String" }
@@ -41,12 +41,69 @@ Describe "Import-Ini" -Tag "Unit" {
         ) {
             $command | Should -HaveParameter $parameter -DefaultValue $defaultValue
         }
+
+        It "completes encoding names for Import-Ini" {
+            $importLine = "Import-Ini -Encoding "
+            $exportLine = "Export-Ini -Encoding "
+            $completions = (TabExpansion2 -InputScript $importLine -CursorColumn $importLine.Length).CompletionMatches.CompletionText
+            $expected = (TabExpansion2 -InputScript $exportLine -CursorColumn $exportLine.Length).CompletionMatches.CompletionText
+
+            $completions | Should -Contain "unicode"
+            $completions | Should -HaveCount @($expected).Count
+            foreach ($encoding in $expected) {
+                $completions | Should -Contain $encoding
+            }
+
+            $prefixLine = "Import-Ini -Encoding UTF3"
+            $prefixCompletions = (TabExpansion2 -InputScript $prefixLine -CursorColumn $prefixLine.Length).CompletionMatches.CompletionText
+            $prefixCompletions | Should -Contain "utf32"
+            $prefixCompletions | ForEach-Object { $_ | Should -BeLike "UTF3*" }
+        }
     }
 
     Describe "Behaviors" {
         BeforeAll {
             $script:iniFile = Join-Path $PSScriptRoot "sample.ini"
             $script:dictOut = Import-Ini -Path $iniFile
+        }
+
+        Describe "Encoding" {
+            It "reads UTF-16LE by encoding name '<encoding>'" -TestCases @(
+                @{ encoding = "unicode" }
+                @{ encoding = "utf-16" }
+            ) {
+                $path = Join-Path -Path $TestDrive -ChildPath "unicode.ini"
+                [System.IO.File]::WriteAllText($path, "Key=Value", [System.Text.UnicodeEncoding]::new($false, $false))
+
+                $result = Import-Ini -Path $path -Encoding $encoding -ErrorAction Stop
+
+                $result["_"]["Key"] | Should -BeExactly "Value"
+            }
+
+            It "reads Chinese text in a GBK file with <label>" -TestCases @(
+                @{ label = "an integer code page"; encoding = 936 }
+                @{ label = "a string code page"; encoding = "936" }
+                @{ label = "the GBK encoding name"; encoding = "gbk" }
+                @{ label = "an encoding object"; encoding = [System.Text.Encoding]::GetEncoding(936) }
+            ) {
+                $path = Join-Path -Path $TestDrive -ChildPath "gbk.ini"
+                $value = "$([char]0x4E2D)$([char]0x6587)"
+                [System.IO.File]::WriteAllText($path, "Key=$value", [System.Text.Encoding]::GetEncoding(936))
+
+                $result = Import-Ini -Path $path -Encoding $encoding -ErrorAction Stop
+
+                $result["_"]["Key"] | Should -BeExactly $value
+            }
+
+            It "accepts the 'ansi' encoding name" {
+                $result = Import-Ini -Path $iniFile -Encoding "ansi" -ErrorAction Stop
+
+                $result["_"]["Key"] | Should -BeExactly "With No Section"
+            }
+
+            It "rejects an unknown encoding" {
+                { Import-Ini -Path $iniFile -Encoding "NotAnEncoding" } | Should -Throw "*Encoding*"
+            }
         }
 
         Describe "Sections" {
