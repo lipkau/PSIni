@@ -25,7 +25,7 @@ There is no v4.0.2. The fixes planned for it were never published on their own a
 * Fixed `Import-Ini` reading indented comments such as `  ; note` as keys. This worked in v3 and broke in v4.0.0 @lipkau #200
 * Fixed `Import-Ini -CommentChar` failing or matching the wrong lines when it contains `]`, `^`, `\` or `-` @lipkau #200
 * Fixed a broken link in the examples' README @lipkau #202
-* Fixed `Export-Ini -SkipTrailingEqualSign` writing a repeated key without `=` as `key=`, so `Import-Ini` read it back as an empty string instead of `$null` @lipkau #PR
+* Fixed `Export-Ini -SkipTrailingEqualSign` writing a repeated key without `=` as `key=`, so `Import-Ini` read it back as an empty string instead of `$null` @lipkau #203
 
 ### Changed
 
@@ -33,7 +33,7 @@ There is no v4.0.2. The fixes planned for it were never published on their own a
 * `Import-Ini` keeps every occurrence of a repeated key, including ones without `=`, instead of overwriting earlier values. Check code that reads keys which can appear more than once: their value is now an `ArrayList` @lipkau #185
 * Piping several dictionaries into one `Export-Ini` call writes all of them. Before, unless you used `-Append`, each one replaced the file and only the last was kept. Now the first replaces the file and the others are appended @lipkau #192
 * `Export-Ini` warns when `-Append` adds keys without a section to a file that already has sections, because `Import-Ini` reads them as part of the last section @lipkau #192
-* `Export-Ini` only writes keys named like the comments `Import-Ini` creates (`__Comment1`, `__Comment2`, …) as comments. Other keys that start with `__Comment`, such as `__Commentary` or `__Comment` without a number, are written as normal keys and `-IgnoreComments` no longer drops them @lipkau #192 #PR
+* `Export-Ini` only writes keys named like the comments `Import-Ini` creates (`__Comment1`, `__Comment2`, …) as comments. Other keys that start with `__Comment`, such as `__Commentary` or `__Comment` without a number, are written as normal keys and `-IgnoreComments` no longer drops them @lipkau #192 #203
 * `Export-Ini -CommentChar` is now a `[Char]` instead of a `[String]`. A value longer than one character already failed when writing @lipkau #200
 * `Import-Ini` reads lines with whitespace before the comment character as comments. If your files have indented lines that start with the comment character, check code that read them as keys @lipkau #200
 
