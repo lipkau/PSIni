@@ -52,12 +52,20 @@ PSScriptAnalyzer runs as part of the tests (`Tests/PSScriptAnalyzer.Tests.ps1`),
 
 ## Changelog and documentation
 
-Every PR that changes behavior updates its own documentation in the same PR:
+The changelog entry and the documentation of a change are part of the PR that makes the change, not of a later release-notes PR.
+They're in scope even when the issue's task list or "Files likely touched" doesn't mention them.
 
-- an entry in `CHANGELOG.md` under `## [NEXT VERSION]`, in `### Added`, `### Fixed`, `### Changed` or `### Removed`, in the form `* <user-facing change> @<author> #<PR>`. When behavior changes, say what users should check.
-- the comment-based help of the functions it touches, plus `README.md`, `docs/` or `Examples/` when they describe the changed behavior.
+A PR needs a changelog entry when users of the module can notice the change: return values, the files it writes, errors, warnings, parameters, help, or speed.
+Changes that only touch tests, CI, the build, or the devcontainer don't get one.
 
-Don't leave the changelog or docs for a separate release-notes task.
-Before a version is tagged, the release task renames `## [NEXT VERSION] - YYYY-MM-DD` to the version and date, such as `## v4.1.0 - 2026-12-01`. The release workflow copies the section that matches the tag into the GitHub release.
+- Add an entry to `CHANGELOG.md` under `## [NEXT VERSION]`, in `### Added`, `### Fixed`, `### Changed` or `### Removed` (add the heading if it's missing), in the form `* <user-facing change> @<author> #<PR>`.
+  - `#<PR>` is the number of your own PR. You only get it from `gh pr create`, so open the PR, then add the number and push.
+  - When existing behavior changes, add a `### Changed` entry that says what users should check, also when the change is a fix.
+  - If `CHANGELOG.md` conflicts when you rebase, keep the entries from both sides.
+- Update the comment-based help of every function whose behavior or parameters change, and `README.md`, `docs/` or `Examples/` wherever they describe that behavior.
 
-The one exception is the v4.1 milestone: its notes are still collected in [#176](https://github.com/lipkau/PSIni/issues/176). That task removes this paragraph.
+Releasing:
+
+- Choose the version from the `## [NEXT VERSION]` section: major when it contains a breaking change, minor when it has `### Added` or `### Changed` entries, patch when it has only `### Fixed` entries.
+- Before the version is tagged, rename `## [NEXT VERSION] - YYYY-MM-DD` to the version and date, such as `## v4.1.0 - 2026-12-01`, and add a new empty `## [NEXT VERSION] - YYYY-MM-DD` above it.
+- The release workflow copies the section whose heading matches the tag into the GitHub release. With no matching heading, the release gets no notes.
