@@ -1,7 +1,8 @@
 ﻿function Resolve-ModuleSource {
     $actualPath = Resolve-Path $PSScriptRoot
 
-    # PSIni.build.ps1 sets $env:PSINI_BUILD_OUTPUT; it is empty when `Invoke-Build` is not used
+    # Invoke-Build sets $env:PSINI_BUILD_OUTPUT, and it stays set in that shell afterwards.
+    # So test the build only when these tests run from its Tests folder.
     if (
         (Test-Path "$env:PSINI_BUILD_OUTPUT") -and
         ($actualPath -like "$(Resolve-Path $env:PSINI_BUILD_OUTPUT)/Tests/*")
