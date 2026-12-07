@@ -151,9 +151,9 @@
 
         # Does not add trailing = sign to keys without value.
         # A key has no value when its value is $null, an empty string, an empty collection,
-        # or a collection whose only entry is an empty string.
+        # or a collection whose only entry is $null or an empty string.
         # Import-Ini reads such a key back as $null, also when it was an empty string.
-        # In a collection of values, only $null entries are written without the = sign.
+        # In a collection with more than one entry, only the $null entries are written without the = sign.
         # This behavior is needed for specific OS files, such as:
         # https://docs.microsoft.com/en-us/windows-hardware/manufacture/desktop/winpeshlini-reference-launching-an-app-when-winpe-starts
         [Parameter()]

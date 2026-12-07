@@ -409,6 +409,24 @@ Describe "Export-Ini" -Tag "Unit" {
                 $fileContent | Should -Be "[Section]${lf}Key${lf}"
             }
 
+            It "writes a collection whose only entry is an array of an empty string with '=' when '-SkipTrailingEqualSign' is defined" {
+                $iniObject = [ordered]@{ "Section" = [ordered]@{ "Key" = , @("") } }
+
+                Export-Ini @commonParameter -InputObject $iniObject -Format minified -SkipTrailingEqualSign
+                $fileContent = Get-Content -Path $testPath -Raw
+
+                $fileContent | Should -Be "[Section]${lf}Key=${lf}"
+            }
+
+            It "writes a collection whose only entry is an empty array without '=' when '-SkipTrailingEqualSign' is defined" {
+                $iniObject = [ordered]@{ "Section" = [ordered]@{ "Key" = , @() } }
+
+                Export-Ini @commonParameter -InputObject $iniObject -Format minified -SkipTrailingEqualSign
+                $fileContent = Get-Content -Path $testPath -Raw
+
+                $fileContent | Should -Be "[Section]${lf}Key${lf}"
+            }
+
             It "writes a `$null entry of a repeated key without '=' when '-SkipTrailingEqualSign' is defined" {
                 $iniObject = [ordered]@{ "Section" = [ordered]@{ "Key" = [System.Collections.ArrayList]@("Value", $null, "") } }
 
