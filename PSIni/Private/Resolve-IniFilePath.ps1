@@ -43,9 +43,16 @@
             $matchingPaths = @($PSCmdlet.SessionState.Path.GetResolvedProviderPathFromPSPath($Path, [ref]$matchingProvider))
         }
         catch [System.Management.Automation.ItemNotFoundException] {
-            # The folder doesn't exist. Out-File then fails to open the path as typed, with a DirectoryNotFoundException;
-            # writing to $resolvedPath does the same.
-            $null = $_
+            # The folder doesn't exist. Out-File in PowerShell 7 then fails to open the path as typed, with a
+            # DirectoryNotFoundException. Opening it here would throw an ArgumentException in Windows PowerShell 5.1
+            # instead, because .NET Framework rejects * and ? in a path before it looks for the folder.
+            $errorItem = [System.Management.Automation.ErrorRecord]::new(
+                ([System.IO.DirectoryNotFoundException]"Could not find a part of the path '$resolvedPath'."),
+                'FileOpenFailure',
+                [System.Management.Automation.ErrorCategory]::OpenError,
+                $null
+            )
+            $PSCmdlet.ThrowTerminatingError($errorItem)
         }
         if ($null -ne $matchingPaths) {
             if ($matchingPaths.Count -gt 1) {
