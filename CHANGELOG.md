@@ -29,7 +29,7 @@ There is no v4.0.2. The fixes planned for it were never published on their own a
 * Fixed `Export-Ini -SkipTrailingEqualSign` writing a repeated key without `=` as `key=`, so `Import-Ini` read it back as an empty string instead of `$null` @lipkau #203
 * Fixed `Export-Ini -Encoding` rejecting `[System.Text.Encoding]` objects such as `([System.Text.Encoding]::Unicode)`, and `Import-Ini -Encoding` rejecting names such as `ansi` or `unicode`. Both now accept the same values: an encoding name, a code page number such as `936`, a .NET encoding name such as `gbk`, or a `[System.Text.Encoding]` object @lipkau #204
 * Fixed `Export-Ini` not being able to write code page encodings such as GBK, or UTF-8 without a BOM, in Windows PowerShell 5.1 @lipkau #204
-* Fixed `Export-Ini -FilePath` rejecting paths with the wildcards `*` or `?` on Windows. Like on Linux and macOS, they now write to the one existing file they match @lipkau #PR
+* Fixed `Export-Ini -FilePath` rejecting paths with the wildcards `*` or `?` on Windows. Like on Linux and macOS, they now write to the one existing file they match @lipkau #209
 
 ### Changed
 
