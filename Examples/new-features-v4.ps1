@@ -141,8 +141,9 @@ $specialCharsContent = @{
 Export-Ini -InputObject $specialCharsContent -Path $encodingTestPath -Force -Encoding "utf8"
 Write-Host "Created file with UTF8 encoding: $encodingTestPath" -ForegroundColor Yellow
 
-# Read the file with the same encoding
-$encodedContent = Import-Ini -Path $encodingTestPath -Encoding ([System.Text.Encoding]::utf8)
+# Read the file with the same encoding. Both commands also accept code page numbers
+# and [System.Text.Encoding] objects, such as -Encoding ([System.Text.Encoding]::Unicode)
+$encodedContent = Import-Ini -Path $encodingTestPath -Encoding "utf8"
 Write-Host "`nContent read with UTF8 encoding:" -ForegroundColor Green
 Write-Host $encodedContent.UTF8Section.SpecialChars
 

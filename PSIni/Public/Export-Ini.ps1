@@ -65,6 +65,13 @@
         Description
         Example as per https://docs.microsoft.com/en-us/windows-hardware/manufacture/desktop/winpeshlini-reference-launching-an-app-when-winpe-starts
 
+    .Example
+        $IniVar = Import-Ini "C:\myinifile.ini" -Encoding 936
+        Export-Ini -InputObject $IniVar -FilePath "C:\myinifile.ini" -Encoding ([System.Text.Encoding]::GetEncoding(936))
+        -----------
+        Description
+        Reads and writes a file in the Chinese GBK code page. -Encoding takes the same values in Import-Ini and Export-Ini.
+
     .Link
         Import-Ini
     #>
@@ -80,6 +87,8 @@
         $InputObject,
 
         # Specifies the path to the output file.
+        # Like Out-File, a path with wildcard characters writes to the existing file it matches.
+        # It fails when it matches no file or more than one. Use -LiteralPath for a file name with characters such as [ or ].
         [Parameter( Mandatory, Position = 0, ParameterSetName = "Path") ]
         [ValidateScript( { Invoke-ConditionalParameterValidationPath -InputObject $_ } )]
         [Alias( "Path" )]
@@ -106,12 +115,19 @@
         $Append,
 
         # Specifies the file encoding.
-        # The default is UTF8.
-        # The supported values are system dependent and can be listed with:
-        # `(Get-Help -Name Out-File).parameters.parameter | ? name -eq Encoding`
+        # The default is UTF8. In PowerShell 7, UTF8 writes no byte order mark (BOM); in Windows PowerShell 5.1, it writes one.
+        # Use utf8BOM or utf8NoBOM to get the same file in both.
+        #
+        # Accepts the same values as Import-Ini -Encoding:
+        #  - an encoding name, such as utf8, utf8NoBOM, unicode, ansi or oem. Press Tab after -Encoding to list them.
+        #    The names mean the same as for Out-File in the running PowerShell; utf8BOM, utf8NoBOM, ansi and bigendianutf32 also work in Windows PowerShell 5.1.
+        #  - a code page number, such as 936 or 1252.
+        #  - a .NET encoding name, such as gbk or windows-1252.
+        #  - a System.Text.Encoding object, such as ([System.Text.Encoding]::Unicode).
+        # "default" and [System.Text.Encoding]::Default mean the ANSI code page in Windows PowerShell 5.1, but UTF-8 in PowerShell 7.
+        # Use ansi for the ANSI code page in both.
         [Parameter()]
-        [ValidateScript( { Invoke-ConditionalParameterValidationEncoding -InputObject $_ } )]
-        [String]
+        [Object]
         $Encoding = "UTF8",
 
         # Allows the cmdlet to overwrite an existing read-only file.
@@ -175,8 +191,18 @@
         # Files written by this call, so the next object in the pipeline is appended to them
         $writtenPaths = New-Object -TypeName "System.Collections.Generic.HashSet[String]"
 
+        # ConvertTo-Encoding throws an ErrorRecord. Rethrowing it with ThrowTerminatingError makes it an error of this command:
+        # its ID ends in ",Export-Ini", it points at the caller's line instead of the module, and -ErrorAction SilentlyContinue
+        # can't swallow it, which would let the command go on without an encoding.
+        try {
+            $fileEncoding = ConvertTo-Encoding -InputObject $Encoding
+        }
+        catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
+
         $fileParameters = @{
-            Encoding = $Encoding
+            Encoding = $fileEncoding.WebName
             Path     = $targetPath
             Force    = $Force
         }
@@ -235,39 +261,67 @@
         }
 
         $path = if ($LiteralPath) { $LiteralPath } else { $FilePath }
-        $resolvedPath = $PSCmdlet.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path)
-
-        # When several dictionaries are piped in, append every one after the first,
-        # instead of replacing the file each time.
-        $appendToFile = $Append -or $writtenPaths.Contains($resolvedPath)
-
         if ($PSCmdlet.ShouldProcess((Split-Path $path -Leaf), "Write")) {
+            $resolvedPath = if ($LiteralPath) {
+                Resolve-IniFilePath -LiteralPath $LiteralPath
+            }
+            else {
+                Resolve-IniFilePath -Path $FilePath
+            }
+            if (-not $resolvedPath) {
+                # Resolve-IniFilePath reported why; go on with the next object, as Export-Ini did when Out-File failed
+                return
+            }
+
+            # When several dictionaries are piped in, append every one after the first,
+            # instead of replacing the file each time.
+            $appendToFile = $Append -or $writtenPaths.Contains($resolvedPath)
+
             # Keys without a section can't be placed before the sections that are already in the file.
             if ($appendToFile -and $keysWithoutSection.Count -and (Test-Path -LiteralPath $resolvedPath -PathType Leaf)) {
-                $existingSection = Get-Content -LiteralPath $resolvedPath -Encoding $Encoding |
-                    Where-Object { $_ -match $sectionRegex } |
-                    Select-Object -First 1
+                $existingSection = $false
+                $stream = $null
+                $reader = $null
+                try {
+                    # Stop at the first section header, and close the file before it's written to.
+                    # ReadWrite sharing, so a file another program holds open can still be appended to, as with Out-File.
+                    $stream = [System.IO.FileStream]::new($resolvedPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+                    $reader = [System.IO.StreamReader]::new($stream, $fileEncoding)
+                    while ($null -ne ($line = $reader.ReadLine())) {
+                        if ($line -match $sectionRegex) {
+                            $existingSection = $true
+                            break
+                        }
+                    }
+                }
+                catch {
+                    # Only the warning depends on this. If the file can't be written either, writing it reports why.
+                    Write-DebugMessage "Could not read '$resolvedPath' to look for sections: $_"
+                }
+                finally {
+                    if ($reader) { $reader.Dispose() }
+                    elseif ($stream) { $stream.Dispose() }
+                }
                 if ($existingSection) {
                     Write-Warning "Appending keys without a section to '$path', which already contains sections. Import-Ini will read these keys as part of the last section."
                 }
             }
 
             Write-Verbose "$($MyInvocation.MyCommand.Name):: Writing to file: $path"
-            $ofsplat = @{
-                InputObject   = $fileContent
-                NoClobber     = $NoClobber
-                Append        = $appendToFile
-                Encoding      = $Encoding
-                Force         = $Force
-                ErrorVariable = "writeError"
+            $writeParameters = @{
+                InputObject = $fileContent
+                Path        = $resolvedPath
+                Encoding    = $fileEncoding
+                NoClobber   = $NoClobber
+                Append      = $appendToFile
+                Force       = $Force
             }
-            if ($LiteralPath) {
-                Microsoft.PowerShell.Utility\Out-File @ofsplat -LiteralPath $LiteralPath
+            if ($PSVersionTable.PSVersion.Major -ge 6 -and $fileEncoding.CodePage -eq 65000) {
+                # The warning Out-File gives in PowerShell 7 on every write, so -WarningAction Stop still prevents writing a UTF-7 file
+                Write-Warning "Encoding 'UTF-7' is obsolete, please use UTF-8."
             }
-            else {
-                Microsoft.PowerShell.Utility\Out-File @ofsplat -FilePath $FilePath
-            }
-
+            $writeError = $null
+            Write-IniFile @writeParameters -ErrorVariable writeError
             if (-not $writeError) {
                 $null = $writtenPaths.Add($resolvedPath)
             }
@@ -280,20 +334,3 @@
 }
 
 Set-Alias epini Export-Ini
-
-Register-ArgumentCompleter -CommandName Export-Ini -ParameterName Encoding -ScriptBlock {
-    # PowerShell passes five positional arguments; only the third, the word being completed, is needed.
-    # A param() block naming all five fails PSReviewUnusedParameter, which can't be suppressed in a script block.
-    $wordToComplete = $args[2]
-
-    Get-AllowedEncoding |
-        Where-Object { $_ -like "$wordToComplete*" } |
-        ForEach-Object {
-            [System.Management.Automation.CompletionResult]::new(
-                $_,
-                $_,
-                [System.Management.Automation.CompletionResultType]::ParameterValue,
-                $_
-            )
-        }
-}

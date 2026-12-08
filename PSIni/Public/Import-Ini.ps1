@@ -44,6 +44,13 @@
         Description
         Returns the key "Key" of the section "Section" from the C:\settings.ini file
 
+    .Example
+        $FileContent = Import-Ini "C:\settings.ini" -Encoding ansi
+        -----------
+        Description
+        Reads a file saved in the ANSI code page of the system, such as GBK on a Chinese Windows.
+        -Encoding 936, -Encoding gbk and -Encoding ([System.Text.Encoding]::GetEncoding(936)) read a GBK file on any system.
+
     .Link
         Export-Ini
     #>
@@ -85,10 +92,19 @@
 
         # Specifies the file encoding.
         # The default is UTF8.
+        # A byte order mark (BOM) at the start of the file takes precedence, so UTF-16 and UTF-32 files with a BOM are read correctly with any value.
+        #
+        # Accepts the same values as Export-Ini -Encoding:
+        #  - an encoding name, such as utf8, unicode, ansi or oem. Press Tab after -Encoding to list them.
+        #  - a code page number, such as 936 or 1252.
+        #  - a .NET encoding name, such as gbk or windows-1252.
+        #  - a System.Text.Encoding object, such as ([System.Text.Encoding]::Unicode).
+        # "default" and [System.Text.Encoding]::Default mean the ANSI code page in Windows PowerShell 5.1, but UTF-8 in PowerShell 7.
+        # Use ansi for the ANSI code page in both.
         [Parameter( ParameterSetName = "Path" )]
         [Parameter( ParameterSetName = "LiteralPath" )]
         [ValidateNotNullOrEmpty()]
-        [System.Text.Encoding]
+        [Object]
         $Encoding = [System.Text.Encoding]::UTF8,
 
         # Specify what characters should be describe a comment.
@@ -112,6 +128,16 @@
     begin {
         Write-Verbose "$($MyInvocation.MyCommand.Name):: Function started"
 
+        # ConvertTo-Encoding throws an ErrorRecord. Rethrowing it with ThrowTerminatingError makes it an error of this command:
+        # its ID ends in ",Import-Ini", it points at the caller's line instead of the module, and -ErrorAction SilentlyContinue
+        # can't swallow it, which would let the command go on without an encoding.
+        try {
+            $fileEncoding = ConvertTo-Encoding -InputObject $Encoding
+        }
+        catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
+
         # Written as \uXXXX so that characters such as ']', '^', '\' and '-' are literal inside a character class.
         # [regex]::Escape() doesn't escape ']' or '-'.
         $commentCharClass = -join ($CommentChar | ForEach-Object { '\u{0:X4}' -f [int]$_ })
@@ -134,7 +160,7 @@
                 Write-Verbose "$($MyInvocation.MyCommand.Name):: Processing file: $source"
 
                 $source = (Get-Item -LiteralPath $source -Force).FullName
-                try { $fileContent = [System.IO.File]::ReadAllLines($source, $Encoding) }
+                try { $fileContent = [System.IO.File]::ReadAllLines($source, $fileEncoding) }
                 catch {
                     Write-Error "Could not find file '$source'"
                     continue

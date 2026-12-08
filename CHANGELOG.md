@@ -11,12 +11,13 @@ There is no v4.0.2. The fixes planned for it were never published on their own a
 
 * Added `config`, `configuration` and `settings` tags and a release notes link to the module manifest @lipkau #187
 * Documented the structure of the dictionary `Import-Ini` returns in its help: keys outside a section, comments, repeated keys and keys without `=` @lipkau #202
+* Added tab completion of encoding names to `Import-Ini -Encoding` @lipkau #204
 
 ### Fixed
 
 * Fixed `Export-Ini` ignoring `-Force`, so read-only files can be overwritten again @lipkau #180
 * Fixed `Import-Ini` not finding hidden files, including dotfiles on Linux and macOS @lipkau #182
-* Fixed the `-Encoding` argument completer of `Export-Ini`, and `Export-Ini` now always uses the built-in `Out-File`, even if another module overrides it @lipkau #183
+* Fixed the `-Encoding` argument completer of `Export-Ini`, and another module's `Out-File` no longer changes how `Export-Ini` writes files @lipkau #183 #204
 * Fixed `Export-Ini` writing `0` and `$false` as empty values @lipkau #184
 * Fixed `Import-Ini` losing duplicate keys when the first value is empty @lipkau #185
 * Fixed the help examples and removed links to commands that no longer exist @lipkau #186
@@ -26,6 +27,8 @@ There is no v4.0.2. The fixes planned for it were never published on their own a
 * Fixed `Import-Ini -CommentChar` failing or matching the wrong lines when it contains `]`, `^`, `\` or `-` @lipkau #200
 * Fixed a broken link in the examples' README @lipkau #202
 * Fixed `Export-Ini -SkipTrailingEqualSign` writing a repeated key without `=` as `key=`, so `Import-Ini` read it back as an empty string instead of `$null` @lipkau #203
+* Fixed `Export-Ini -Encoding` rejecting `[System.Text.Encoding]` objects such as `([System.Text.Encoding]::Unicode)`, and `Import-Ini -Encoding` rejecting names such as `ansi` or `unicode`. Both now accept the same values: an encoding name, a code page number such as `936`, a .NET encoding name such as `gbk`, or a `[System.Text.Encoding]` object @lipkau #204
+* Fixed `Export-Ini` not being able to write code page encodings such as GBK, or UTF-8 without a BOM, in Windows PowerShell 5.1 @lipkau #204
 
 ### Changed
 
@@ -34,6 +37,8 @@ There is no v4.0.2. The fixes planned for it were never published on their own a
 * `Export-Ini` warns when `-Append` adds keys without a section to a file that already has sections, because `Import-Ini` reads them as part of the last section @lipkau #192
 * `Export-Ini` only writes keys named like the comments `Import-Ini` creates (`__Comment1`, `__Comment2`, …) as comments. Other keys that start with `__Comment`, such as `__Commentary` or `__Comment` without a number, are written as normal keys and `-IgnoreComments` no longer drops them @lipkau #192 #203
 * `Export-Ini -CommentChar` is now a `[Char]` instead of a `[String]`. A value longer than one character already failed when writing @lipkau #200
+* The `-Encoding` parameter of `Import-Ini` and `Export-Ini` is now of type `[Object]`. Encoding names keep the meaning they have for `Out-File` in the running PowerShell, so `utf8` still writes a BOM in Windows PowerShell 5.1 and none in PowerShell 7. Use `utf8BOM` or `utf8NoBOM`, which now also work in 5.1, to get the same file in both @lipkau #204
+* `Export-Ini` writes files itself instead of calling `Out-File`. The bytes it writes, `-Append`, `-NoClobber`, `-Force`, `-WhatIf` and wildcards in `-FilePath` behave as before, and a failed write still only stops writing that dictionary. Errors keep the error ID, category and exception type `Out-File` gave them (such as `NoClobber` or `FileOpenFailure`), but their `FullyQualifiedErrorId` no longer ends in `,Microsoft.PowerShell.Commands.OutFileCommand`, and `-ErrorVariable` and `$Error` can hold more than one record per failed write. Check scripts that compare the full `FullyQualifiedErrorId` or count the errors @lipkau #204
 * `Import-Ini` reads lines with whitespace before the comment character as comments. If your files have indented lines that start with the comment character, check code that read them as keys @lipkau #200
 
 ## v4.0.1 - 2025-05-27
