@@ -128,6 +128,9 @@
     begin {
         Write-Verbose "$($MyInvocation.MyCommand.Name):: Function started"
 
+        # ConvertTo-Encoding throws an ErrorRecord. Rethrowing it with ThrowTerminatingError makes it an error of this command:
+        # its ID ends in ",Import-Ini", it points at the caller's line instead of the module, and -ErrorAction SilentlyContinue
+        # can't swallow it, which would let the command go on without an encoding.
         try {
             $fileEncoding = ConvertTo-Encoding -InputObject $Encoding
         }

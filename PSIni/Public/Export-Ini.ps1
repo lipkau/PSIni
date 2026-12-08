@@ -191,6 +191,9 @@
         # Files written by this call, so the next object in the pipeline is appended to them
         $writtenPaths = New-Object -TypeName "System.Collections.Generic.HashSet[String]"
 
+        # ConvertTo-Encoding throws an ErrorRecord. Rethrowing it with ThrowTerminatingError makes it an error of this command:
+        # its ID ends in ",Export-Ini", it points at the caller's line instead of the module, and -ErrorAction SilentlyContinue
+        # can't swallow it, which would let the command go on without an encoding.
         try {
             $fileEncoding = ConvertTo-Encoding -InputObject $Encoding
         }
@@ -259,7 +262,12 @@
 
         $path = if ($LiteralPath) { $LiteralPath } else { $FilePath }
         if ($PSCmdlet.ShouldProcess((Split-Path $path -Leaf), "Write")) {
-            $resolvedPath = Resolve-IniFilePath -Path $path -Literal:([Boolean]$LiteralPath)
+            $resolvedPath = if ($LiteralPath) {
+                Resolve-IniFilePath -LiteralPath $LiteralPath
+            }
+            else {
+                Resolve-IniFilePath -Path $FilePath
+            }
             if (-not $resolvedPath) {
                 # Resolve-IniFilePath reported why; go on with the next object, as Export-Ini did when Out-File failed
                 return
@@ -326,21 +334,3 @@
 }
 
 Set-Alias epini Export-Ini
-
-# Completes -Encoding of both commands, which accept the same values
-Register-ArgumentCompleter -CommandName Export-Ini, Import-Ini -ParameterName Encoding -ScriptBlock {
-    # PowerShell passes five positional arguments; only the third, the word being completed, is needed.
-    # A param() block naming all five fails PSReviewUnusedParameter, which can't be suppressed in a script block.
-    $wordToComplete = $args[2]
-
-    Get-AllowedEncoding |
-        Where-Object { $_ -like "$wordToComplete*" } |
-        ForEach-Object {
-            [System.Management.Automation.CompletionResult]::new(
-                $_,
-                $_,
-                [System.Management.Automation.CompletionResultType]::ParameterValue,
-                $_
-            )
-        }
-}

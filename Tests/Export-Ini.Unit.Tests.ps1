@@ -300,6 +300,15 @@ Describe "Export-Ini" -Tag "Unit" {
                 Get-Content -LiteralPath "$TestDrive/multiple2.ini" -Raw | Should -Be $defaultFileContent
             }
 
+            It "does not resolve wildcards in '-LiteralPath', even when they match an existing file" {
+                Export-Ini -InputObject $defaultObject -LiteralPath "$TestDrive/literal1.ini"
+
+                Export-Ini -InputObject $additionalObject -LiteralPath "$TestDrive/literal[1].ini"
+
+                Get-Content -LiteralPath "$TestDrive/literal1.ini" -Raw | Should -Be $defaultFileContent
+                Get-Content -LiteralPath "$TestDrive/literal[1].ini" -Raw | Should -Be $additionalFileContent
+            }
+
             It "does not write when the wildcards of '-FilePath' match no file" {
                 { Export-Ini -InputObject $defaultObject -FilePath "$TestDrive/[config].ini" } |
                     Should -Throw -ErrorId "FileOpenFailure,*"

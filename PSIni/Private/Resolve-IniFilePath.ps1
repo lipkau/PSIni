@@ -3,17 +3,22 @@
     # a path with wildcards must match exactly one existing file, and the path must belong to the FileSystem provider.
     # Like Out-File's errors, a failure is a terminating error of this call only, so Export-Ini goes on with the next
     # object from the pipeline, and -ErrorAction and try/catch behave as they did with Out-File.
-    [CmdletBinding()]
+    [CmdletBinding( DefaultParameterSetName = "Path" )]
     [OutputType( [String] )]
     param(
-        [Parameter( Mandatory )]
+        # Wildcards are resolved
+        [Parameter( Mandatory, ParameterSetName = "Path" )]
         [String]
         $Path,
 
-        # The path is used exactly as it's typed
-        [Switch]
-        $Literal
+        # Used exactly as it's typed
+        [Parameter( Mandatory, ParameterSetName = "LiteralPath" )]
+        [String]
+        $LiteralPath
     )
+
+    $isLiteral = $PSCmdlet.ParameterSetName -eq "LiteralPath"
+    if ($isLiteral) { $Path = $LiteralPath }
 
     # The error records copy Out-File's, including their TargetObject.
     $provider = $null
@@ -31,7 +36,7 @@
         $PSCmdlet.ThrowTerminatingError($errorItem)
     }
 
-    if (-not $Literal -and [System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters($Path)) {
+    if (-not $isLiteral -and [System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters($Path)) {
         $matchingPaths = $null
         try {
             $matchingProvider = $null
