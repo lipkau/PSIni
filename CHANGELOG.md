@@ -3,7 +3,7 @@
 
 ## [NEXT VERSION] - YYYY-MM-DD
 
-## v4.1.0 - 2026-12-07
+## v4.1.0 - 2026-12-08
 
 There is no v4.0.2. The fixes planned for it were never published on their own and are part of this release.
 
